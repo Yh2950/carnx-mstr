@@ -1,0 +1,25 @@
+# Temporary helper: moves one prepared commit from the package to main.
+# It runs only when publish.txt changes on this branch, and only when that
+# commit sits directly on top of the current main (nothing is overwritten).
+name: Publish prepared commit
+on:
+  push:
+    branches: [carnx-upload]
+    paths: [publish.txt]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Check the commit and move main to it
+        run: |
+          set -euo pipefail
+          read -r file commit < publish.txt
+          git fetch "$PWD/$file" redesign/interface
+          test "$(git rev-parse FETCH_HEAD)" = "$commit"
+          git merge-base --is-ancestor origin/main "$commit"
+          git push origin "$commit:refs/heads/main"
