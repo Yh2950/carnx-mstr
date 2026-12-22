@@ -401,37 +401,47 @@ def monte_carlo_paths(
     )
 
     # --- innovations -------------------------------------------------------
+    # one block of paths at a time: the memory a run needs hardly depends on n
+    n_half = (n_paths + 1) // 2 if antithetic else n_paths
+    raw = rng.standard_t(nu1, size=(n_half, horizon))
     n_draw = n_paths
-    if antithetic:
-        n_half = (n_paths + 1) // 2
-        raw = rng.standard_t(nu1, size=(n_half, horizon))
-        t_draws = np.concatenate([raw, -raw], axis=0)[:n_paths]
-        n_draw = t_draws.shape[0]
-    else:
-        t_draws = rng.standard_t(nu1, size=(n_paths, horizon))
+
+    def draws(rows: slice) -> np.ndarray:
+        """Rows of [raw, -raw]; ``rows`` never crosses the middle."""
+        if rows.start < n_half:
+            return raw[rows]
+        return -raw[rows.start - n_half : rows.stop - n_half]
+
+    size = 4000
+    blocks = [slice(i, min(i + size, n_half)) for i in range(0, n_half, size)]
+    blocks += [slice(i, min(i + size, n_draw)) for i in range(n_half, n_draw, size)]
+    scale = np.sqrt((nu1 - 2.0) / nu1)
     if fixed_daily is None:  # mode == "model"
-        # the model's *calibrated* predictive Student-t: location mu1, scale sig1
-        # (both in trailing-vol units) -- left exactly as fitted (PIT-checked).
-        step_logret = (mu1 + sig1 * t_draws) * sigma_daily + drift1
         mu_annual = float((mu1 * sigma_daily + drift1) * _TRADING_DAYS)
     else:
         # closed-form drift modes: standardise the innovation so sigma_daily is
         # the true daily std at dt = 1/252 regardless of nu, then apply the
         # empirical convexity correction  c = log E[exp(sigma * eta)]  so that
         # E[exp(step)] = exp(mu_annual / 252) exactly (fat-tail safe martingale).
-        eta = t_draws * np.sqrt((nu1 - 2.0) / nu1)  # Var(eta) = 1
-        shock = sigma_daily * eta
         from scipy.special import logsumexp as _lse  # overflow-safe E[e^shock]
 
-        c = float(_lse(shock) - np.log(shock.size))
-        step_logret = (fixed_daily - c) + shock
+        parts = [_lse(sigma_daily * (draws(rows) * scale)) for rows in blocks]
+        c = float(_lse(parts) - np.log(n_draw * horizon))
 
-    step_logret = np.nan_to_num(step_logret, nan=0.0, posinf=0.0, neginf=0.0).astype(np.float32)
-    log_paths = np.concatenate(
-        [np.zeros((n_draw, 1), np.float32), np.cumsum(step_logret, axis=1)], axis=1
-    )
-    log_paths = np.clip(log_paths, -80.0, 80.0)  # keep exp() finite in float32
-    price_paths = (last_price * np.exp(log_paths)).astype(np.float32)
+    price_paths = np.empty((n_draw, horizon + 1), np.float32)
+    for rows in blocks:
+        if fixed_daily is None:
+            # the model's *calibrated* predictive Student-t: location mu1, scale sig1
+            # (both in trailing-vol units) -- left exactly as fitted (PIT-checked).
+            step_logret = (mu1 + sig1 * draws(rows)) * sigma_daily + drift1
+        else:
+            step_logret = (fixed_daily - c) + sigma_daily * (draws(rows) * scale)
+        step_logret = np.nan_to_num(step_logret, nan=0.0, posinf=0.0, neginf=0.0)
+        log_paths = np.zeros((rows.stop - rows.start, horizon + 1), np.float32)
+        np.cumsum(step_logret.astype(np.float32), axis=1, out=log_paths[:, 1:])
+        log_paths = np.clip(log_paths, -80.0, 80.0)  # keep exp() finite in float32
+        price_paths[rows] = last_price * np.exp(log_paths)
+    raw = None  # let go of the draws before the percentiles
 
     pct_labels = {
         "p01": 1,
@@ -444,7 +454,11 @@ def monte_carlo_paths(
         "p95": 95,
         "p99": 99,
     }
-    percentiles = {n: np.percentile(price_paths, p, axis=0) for n, p in pct_labels.items()}
+    days = [slice(d, d + 24) for d in range(0, horizon + 1, 24)]
+    bands = np.hstack(
+        [np.percentile(price_paths[:, d], list(pct_labels.values()), axis=0) for d in days]
+    )
+    percentiles = dict(zip(pct_labels, bands, strict=True))
 
     terminal = price_paths[:, -1].astype(float)
     var5 = float(np.percentile(terminal, 5))
@@ -454,10 +468,14 @@ def monte_carlo_paths(
 
     from scipy.stats import skew as _skew, kurtosis as _kurt
 
-    running_max = np.maximum.accumulate(price_paths, axis=1)
-    max_dd = 1.0 - (price_paths / running_max).min(axis=1)
-
     tp = float(target_price) if target_price is not None else last_price
+    max_dd = np.empty(n_draw, np.float32)
+    first_day = np.empty(n_draw)
+    for rows in blocks:
+        p = price_paths[rows]
+        max_dd[rows] = 1.0 - (p / np.maximum.accumulate(p, axis=1)).min(axis=1)
+        first_day[rows] = np.argmax(p >= tp if tp >= last_price else p <= tp, axis=1)
+
     if tp >= last_price:
         hit = price_paths.max(axis=1) >= tp
         p_touch_up = float(hit.mean())
@@ -467,8 +485,6 @@ def monte_carlo_paths(
         p_touch_down = float(hit.mean())
         p_touch_up = 0.0
     if hit.any():
-        cross = (price_paths >= tp) if tp >= last_price else (price_paths <= tp)
-        first_day = np.argmax(cross, axis=1).astype(float)
         expected_hit_day = float(first_day[hit].mean())
     else:
         expected_hit_day = float("nan")

@@ -157,6 +157,12 @@ class RegimeModel:
         return cls(means, sigmas, T, pi, cur, REGIME_NAMES[cur])
 
 
+def _blocks(n: int, size: int = 4000):
+    """Row ranges that cover ``n`` paths. Paths are worked out a block at a time,
+    so the memory a run needs hardly depends on how many there are."""
+    return (slice(i, min(i + size, n)) for i in range(0, n, size))
+
+
 def simulate_regime_paths(
     model: RegimeModel,
     n_paths: int,
@@ -178,14 +184,16 @@ def simulate_regime_paths(
         T /= T.sum(axis=1, keepdims=True)
 
     cdf = np.ascontiguousarray(np.cumsum(T, axis=1)[:, :2])  # (3,2) thresholds
-    u = rng.random((n_paths, horizon))  # draw all at once
     out = np.empty((n_paths, horizon), dtype=np.int8)
-    state = np.full(n_paths, model.current_state, dtype=np.intp)
-    for t in range(horizon):
-        ut = u[:, t]
-        row = cdf[state]  # (n_paths, 2)
-        state = (ut > row[:, 0]).astype(np.intp) + (ut > row[:, 1])
-        out[:, t] = state
+    for rows in _blocks(n_paths):
+        n = rows.stop - rows.start
+        u = rng.random((n, horizon))  # the generator fills row by row
+        state = np.full(n, model.current_state, dtype=np.intp)
+        for t in range(horizon):
+            ut = u[:, t]
+            row = cdf[state]  # (n, 2)
+            state = (ut > row[:, 0]).astype(np.intp) + (ut > row[:, 1])
+            out[rows, t] = state
     return out
 
 
@@ -343,87 +351,99 @@ def simulate_hybrid(
         base_sd_T = sig_d * math.sqrt(H) * float(np.dot(regime_frac, vm_arr))
         vscale = float(np.clip((spread / (2 * 1.2816)) / max(base_sd_T, 1e-9), 0.4, 2.5))
 
-    # per-regime -> per-step tables (index R exactly once each) ------------
-    sv = (sig_d * vscale) * vm_arr[R]  # (N,H) sigma*vm
-    dm_R = dm_arr[R]  # (N,H) drift mult
-    jcomp_R = jcomp_regime[R]
-    lam_R = jl_arr[R] * dt
-    theta_R = np.asarray(params.theta_by_regime, np.float32)[R]
-
-    # --- BTC drift: scenario-calibrated (drag-neutral) or regime-native ---
-    if cfg.btc_target_expected:
-        want_log = math.log(cfg.btc_target_expected / s0_btc)
-        # drag added back per step:  1/2(sv)^2 (Ito) + comp (jump mean comp)
-        #   - lambda dt * jump_mean  (jumps are mean-negative -> median decays)
-        drag_i = (0.5 * sv * sv + jcomp_R - lam_R * params.jump_mean).sum(axis=1)
-        g_i = ((want_log + drag_i) / np.maximum(dm_R.sum(axis=1), 1e-6)).astype(np.float32)
-        step_drift = g_i[:, None] * dm_R
-    else:
-        step_drift = np.asarray(regime.means_daily, np.float32)[R] * dm_R / float(np.mean(dm_arr))
-
-    # --- diffusion (antithetic Gaussian) + Merton jumps -----------------
+    # --- draws, in the order of the generator ---------------------------
     zc = _antithetic_normal(rng, N, H, cfg.antithetic)  # BTC driver
     zm = _antithetic_normal(rng, N, H, cfg.antithetic)  # mNAV idiosyncratic
-    rho = float(np.clip(params.corr_btc_mnav, -0.95, 0.95))
-    z_mnav = rho * zc + math.sqrt(1 - rho**2) * zm
+    lam_arr = jl_arr * dt
+    jumps = np.empty((N, H), bool)
+    for rows in _blocks(N):
+        jumps[rows] = rng.random((rows.stop - rows.start, H)) < lam_arr[R[rows]]
+    jsize = np.empty((N, H), np.float32)
+    for rows in _blocks(N):
+        z = rng.standard_normal((rows.stop - rows.start, H))
+        jsize[rows] = jumps[rows] * (params.jump_mean + params.jump_std * z)
+    del jumps
 
-    jsize = (
-        (rng.random((N, H)) < lam_R)
-        * (params.jump_mean + params.jump_std * rng.standard_normal((N, H)))
-    ).astype(np.float32)
-
-    btc_steps = step_drift - 0.5 * sv * sv - jcomp_R + sv * zc + jsize
-    btc = np.empty((N, H + 1), np.float32)
-    btc[:, 0] = s0_btc
-    btc[:, 1:] = s0_btc * np.exp(np.cumsum(btc_steps, axis=1, dtype=np.float32))
-
-    # --- mNAV: bounded Ornstein-Uhlenbeck toward theta(R_t)  (vectorised) ---
     from scipy.signal import lfilter
 
-    theta = theta_R
-    a = 1.0 - params.kappa * dt  # AR(1) coefficient
+    rho = float(np.clip(params.corr_btc_mnav, -0.95, 0.95))
+    a = 1.0 - params.kappa * dt  # AR(1) coefficient of the mNAV process
     sm_d = params.sigma_m * math.sqrt(dt)
-    b = (params.kappa * dt) * theta + sm_d * z_mnav  # (N,H) forcing
-    zi = np.full((N, 1), a * m0_nav, np.float32)
-    m_body, _ = lfilter([1.0], [1.0, -a], b, axis=1, zi=zi)
-    m = np.empty((N, H + 1), np.float32)
-    m[:, 0] = m0_nav
-    m[:, 1:] = np.clip(m_body, params.m_floor, params.m_ceil)
-
-    # --- reflexive accretion: BPS / DPS via cumulative products ----------
     bps0, dps0 = fund.btc_per_share(), fund.debt_per_share()
     g_yield = float(np.clip(cfg.accretion_yield_annual, 0.0, 0.25)) * dt
     fee = fund.issuance_fee
-    mt = m[:, 1:]
-    eff = np.clip((mt * (1.0 - fee) - 1.0) / np.maximum(mt, 1e-6), 0.0, 1.0)
-    issue_rate = g_yield * (mt > 1.0)
-    bps_path = np.empty((N, H + 1), np.float32)
-    dps_path = np.empty((N, H + 1), np.float32)
-    bps_path[:, 0] = bps0
-    dps_path[:, 0] = dps0
-    bps_path[:, 1:] = bps0 * np.cumprod(1.0 + g_yield * eff, axis=1, dtype=np.float32)
-    dps_path[:, 1:] = dps0 / np.cumprod(1.0 + issue_rate, axis=1, dtype=np.float32)
-
-    # --- structural MSTR price -----------------------------------------
-    mstr = ((bps_path * btc - dps_path) * m).astype(np.float32)
-    mstr = np.maximum(mstr, 0.01)
     s0_struct = fund.structural_price(s0_btc, m0_nav)
     # anchor the cone at today's market price if given (keeps hitting-time
     # probabilities consistent with the user's dollar target); the
     # structural-vs-market gap is reported separately as `s0_structural`.
     anchor = float(cfg.s0_mstr_market) if cfg.s0_mstr_market else s0_struct
-    mstr *= np.float32(anchor / max(s0_struct, 1e-6))
-    mstr[:, 0] = anchor
+
+    mstr = np.empty((N, H + 1), np.float32)
+    btc_T, m_T, bps_T = (np.empty(N, np.float32) for _ in range(3))
+    for rows in _blocks(N):
+        r, n = R[rows], rows.stop - rows.start
+        # per-regime -> per-step tables
+        sv = (sig_d * vscale) * vm_arr[r]  # sigma*vm
+        dm_R = dm_arr[r]  # drift mult
+        jcomp_R = jcomp_regime[r]
+        lam_R = lam_arr[r]
+        theta = np.asarray(params.theta_by_regime, np.float32)[r]
+
+        # --- BTC drift: scenario-calibrated (drag-neutral) or regime-native ---
+        if cfg.btc_target_expected:
+            want_log = math.log(cfg.btc_target_expected / s0_btc)
+            # drag added back per step:  1/2(sv)^2 (Ito) + comp (jump mean comp)
+            #   - lambda dt * jump_mean  (jumps are mean-negative -> median decays)
+            drag_i = (0.5 * sv * sv + jcomp_R - lam_R * params.jump_mean).sum(axis=1)
+            g_i = ((want_log + drag_i) / np.maximum(dm_R.sum(axis=1), 1e-6)).astype(np.float32)
+            step_drift = g_i[:, None] * dm_R
+        else:
+            means = np.asarray(regime.means_daily, np.float32)
+            step_drift = means[r] * dm_R / float(np.mean(dm_arr))
+
+        # --- diffusion (antithetic Gaussian) + Merton jumps -----------------
+        z_mnav = rho * zc[rows] + math.sqrt(1 - rho**2) * zm[rows]
+        btc_steps = step_drift - 0.5 * sv * sv - jcomp_R + sv * zc[rows] + jsize[rows]
+        btc = np.empty((n, H + 1), np.float32)
+        btc[:, 0] = s0_btc
+        btc[:, 1:] = s0_btc * np.exp(np.cumsum(btc_steps, axis=1, dtype=np.float32))
+
+        # --- mNAV: bounded Ornstein-Uhlenbeck toward theta(R_t)  (vectorised) ---
+        b = (params.kappa * dt) * theta + sm_d * z_mnav  # forcing
+        zi = np.full((n, 1), a * m0_nav, np.float32)
+        m_body, _ = lfilter([1.0], [1.0, -a], b, axis=1, zi=zi)
+        m = np.empty((n, H + 1), np.float32)
+        m[:, 0] = m0_nav
+        m[:, 1:] = np.clip(m_body, params.m_floor, params.m_ceil)
+
+        # --- reflexive accretion: BPS / DPS via cumulative products ----------
+        mt = m[:, 1:]
+        eff = np.clip((mt * (1.0 - fee) - 1.0) / np.maximum(mt, 1e-6), 0.0, 1.0)
+        issue_rate = g_yield * (mt > 1.0)
+        bps_path = np.empty((n, H + 1), np.float32)
+        dps_path = np.empty((n, H + 1), np.float32)
+        bps_path[:, 0] = bps0
+        dps_path[:, 0] = dps0
+        bps_path[:, 1:] = bps0 * np.cumprod(1.0 + g_yield * eff, axis=1, dtype=np.float32)
+        dps_path[:, 1:] = dps0 / np.cumprod(1.0 + issue_rate, axis=1, dtype=np.float32)
+
+        # --- structural MSTR price -----------------------------------------
+        price = np.maximum(((bps_path * btc - dps_path) * m).astype(np.float32), 0.01)
+        price *= np.float32(anchor / max(s0_struct, 1e-6))
+        price[:, 0] = anchor
+        mstr[rows] = price
+        btc_T[rows], m_T[rows], bps_T[rows] = btc[:, -1], m[:, -1], bps_path[:, -1]
+    del zc, zm, jsize, R
 
     res = _summarise(mstr, cfg, anchor, target_price)
     res.s0_structural = float(s0_struct)
-    res.btc_terminal = btc[:, -1].astype(float)
-    res.mnav_terminal = m[:, -1].astype(float)
-    res.bps_terminal = bps_path[:, -1].astype(float)
+    res.btc_terminal = btc_T.astype(float)
+    res.mnav_terminal = m_T.astype(float)
+    res.bps_terminal = bps_T.astype(float)
     res.bps_start = float(bps0)
     res.regime_now = regime.label_of_now
     res.regime_mix = {REGIME_NAMES[k]: float(regime_frac[k]) for k in range(3)}
-    res.mu_btc_annual = float(np.log(np.median(btc[:, -1]) / s0_btc) / (H / TRADING_DAYS))
+    res.mu_btc_annual = float(np.log(np.median(btc_T) / s0_btc) / (H / TRADING_DAYS))
     res.sigma_btc_annual = float(sig_a * np.dot(regime_frac, params.vol_mult))
     return res
 
@@ -433,9 +453,15 @@ def simulate_hybrid(
 # ===========================================================================
 def _antithetic_normal(rng: np.random.Generator, n: int, h: int, anti: bool) -> np.ndarray:
     if anti and n % 2 == 0:
-        half = rng.standard_normal((n // 2, h))
-        return np.vstack([half, -half]).astype(np.float32)
-    return rng.standard_normal((n, h)).astype(np.float32)
+        out = np.empty((n, h), np.float32)
+        for rows in _blocks(n // 2):
+            out[rows] = rng.standard_normal((rows.stop - rows.start, h))
+        np.negative(out[: n // 2], out=out[n // 2 :])
+        return out
+    out = np.empty((n, h), np.float32)
+    for rows in _blocks(n):
+        out[rows] = rng.standard_normal((rows.stop - rows.start, h))
+    return out
 
 
 _PCTL = {
@@ -458,7 +484,8 @@ def _summarise(
 
     term = paths[:, -1].astype(float)
     qs = list(_PCTL.values())
-    stacked = np.percentile(paths, qs, axis=0)  # one partition, all bands
+    # one partition for all bands, a few days at a time
+    stacked = np.hstack([np.percentile(paths[:, d], qs, axis=0) for d in _blocks(paths.shape[1], 24)])
     pct = {k: stacked[i] for i, k in enumerate(_PCTL)}
     var5, var1 = float(pct["p05"][-1]), float(pct["p01"][-1])
     res = HybridResult(
@@ -491,23 +518,26 @@ def _summarise(
 
 
 def _path_max_drawdown(paths: np.ndarray) -> np.ndarray:
-    run_max = np.maximum.accumulate(paths, axis=1)
-    return (paths / run_max - 1.0).min(axis=1)
+    out = np.empty(len(paths), paths.dtype)
+    for rows in _blocks(len(paths)):
+        p = paths[rows]
+        out[rows] = (p / np.maximum.accumulate(p, axis=1) - 1.0).min(axis=1)
+    return out
 
 
 def _hitting(res: HybridResult, paths: np.ndarray, s0: float, target: float):
     res.target_price = target
-    if target >= s0:
-        hit = paths.max(axis=1) >= target
+    up = target >= s0
+    day = np.empty(len(paths))
+    for rows in _blocks(len(paths)):
+        day[rows] = np.argmax(paths[rows] >= target if up else paths[rows] <= target, axis=1)
+    hit = (paths.max(axis=1) >= target) if up else (paths.min(axis=1) <= target)
+    if up:
         res.p_touch_up = float(hit.mean())
-        res.p_close_above = float((paths[:, -1] >= target).mean())
     else:
-        hit = paths.min(axis=1) <= target
         res.p_touch_down = float(hit.mean())
-        res.p_close_above = float((paths[:, -1] >= target).mean())
+    res.p_close_above = float((paths[:, -1] >= target).mean())
     if hit.any():
-        cross = (paths >= target) if target >= s0 else (paths <= target)
-        day = np.argmax(cross, axis=1).astype(float)
         res.expected_hit_day = float(day[hit].mean())
 
 
