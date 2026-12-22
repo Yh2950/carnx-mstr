@@ -1,7 +1,8 @@
 # CARN-X — runtime dependencies (Streamlit Community Cloud reads this file)
 # ---------------------------------------------------------------------------
 # CPU-only PyTorch: the --extra-index-url keeps the wheel small so the cloud
-# build stays inside its time / disk budget.
+# build stays inside its time / disk budget. The app itself has to stay under
+# 2.7 GB of memory there; the heaviest Monte Carlo run now peaks at 1.5 GB.
 --extra-index-url https://download.pytorch.org/whl/cpu
 torch>=2.2  # resolves to the small CPU wheel from the index above
 
