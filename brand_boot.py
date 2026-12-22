@@ -36,6 +36,10 @@ paths instead of megabyte-scale inlined images.
   window instead of opening inside Safari/Chrome;
 * ``theme-color`` so the status bar / task-switcher tint matches the app.
 
+The manifest opens the app at ``/?embed=true``, Streamlit's own embed view: the
+app alone, without the host's profile picture and badge around it. An icon keeps
+the address it was added with, so one added earlier has to be added again.
+
 Nothing here touches the model, the screens, or any widget behaviour.
 """
 
@@ -77,7 +81,7 @@ def render() -> None:
             "H.appendChild(mk('link',{rel:'icon',type:'image/png',sizes:'32x32',href:S+'/favicon-32.png'}));"
             "H.appendChild(mk('link',{rel:'icon',type:'image/png',sizes:'64x64',href:S+'/favicon-64.png'}));"
             "H.appendChild(mk('link',{rel:'icon',type:'image/png',sizes:'192x192',href:S+'/icon-192.png'}));"
-            "H.appendChild(mk('link',{rel:'manifest',href:S+'/manifest.webmanifest'}));"
+            "H.appendChild(mk('link',{rel:'manifest',href:S+'/manifest.webmanifest',crossorigin:'use-credentials'}));"
             "};"
             "probe.src=S+'/icon-180.png';"
             f"H.appendChild(mk('meta',{{name:'theme-color',content:'{_THEME}'}}));"
@@ -87,6 +91,20 @@ def render() -> None:
             "H.appendChild(mk('meta',{name:'apple-mobile-web-app-capable',content:'yes'}));"
             "H.appendChild(mk('meta',{name:'mobile-web-app-capable',content:'yes'}));"
             "H.appendChild(mk('meta',{name:'apple-mobile-web-app-status-bar-style',content:'default'}));"
+            # On Community Cloud this document is a frame, and "Add to Home Screen"
+            # reads the page around it. Same tags there, when it lets us; first in
+            # the head, because the first manifest is the one that counts.
+            "try{"
+            "var T=window.top.document;"
+            "if(T!==document){"
+            "var at=function(n){ return new URL(S+'/'+n, document.baseURI).href; };"
+            "T.head.prepend("
+            "T.importNode(mk('link',{rel:'manifest',href:at('manifest.webmanifest'),crossorigin:'use-credentials'})),"
+            "T.importNode(mk('link',{rel:'apple-touch-icon',sizes:'180x180',href:at('icon-180.png')})),"
+            f"T.importNode(mk('meta',{{name:'apple-mobile-web-app-title',content:'{_APP_NAME}'}}))"
+            ");"
+            "}"
+            "}catch(e){}"
             "}catch(e){}"
             "})();"
         )

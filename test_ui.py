@@ -12,6 +12,7 @@ CARN-X  --  interface checks (no network, no model, runs in a second)
 from __future__ import annotations
 
 import base64
+import json
 import re
 import sys
 from pathlib import Path
@@ -192,6 +193,13 @@ check(
     "entrances: every screen has one, and it is drawn",
     set(scene.MOVES) == set(SECTIONS) - {"סקירה"}
     and all(f".fx-{m} " in _css for m in scene.MOVES.values()),
+)
+
+_man = json.loads((ROOT / "static" / "manifest.webmanifest").read_text("utf-8"))
+check("icon: opens the app on its own", _man["start_url"] == "/?embed=true" and _man["scope"] == "/")
+check(
+    "icon: its pictures are where the manifest says",
+    all((ROOT / "static" / i["src"]).is_file() for i in _man["icons"]),
 )
 
 print()
