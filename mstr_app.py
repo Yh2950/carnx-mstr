@@ -37,21 +37,24 @@ inject_theme()
 brand_boot.render()
 scroll_boot.render()
 
+from ui import shell
+
+# the frame first: background, menu and logo do not have to wait for the data
+section = shell.menu()
+
 from app_state import (
     AppState,
     day,
-    get_live_quote,
-    get_live_quotes,
     get_panel,
     load_data,
     model_mtime,
+    quote_feed,
+    warm_up,
 )
 from data_layer import panel_freshness, primary_close
 from screens import ROUTES
-from ui import shell
 
-section = shell.menu()
-
+quote_feed().start()  # on its way while the daily data loads
 _data = load_data()
 _panel = get_panel()
 _close = primary_close(_panel)
@@ -64,12 +67,12 @@ state = AppState(
     as_of=_data.index.max(),
     last_price=float(_close.iloc[-1]),
     prev_close=float(_close.iloc[-2]),
-    live=get_live_quote(),
     fresh=panel_freshness(_panel),
 )
 
 shell.data_status(state, rows=len(_data.index), model_time=model_mtime())
-shell.price_strip(get_live_quotes, day(state.as_of))
+shell.price_strip(quote_feed().get, day(state.as_of))
 
 ROUTES[section](state)
 shell.finale()
+warm_up()

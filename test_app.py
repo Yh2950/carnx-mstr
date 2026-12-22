@@ -71,6 +71,8 @@ def _():
         "config",
         "carnx",
         "theme",
+        "model_spec",
+        "assembly",
         "app_state",
         "screens",
         "ui.bidi",

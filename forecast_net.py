@@ -41,21 +41,9 @@ import torch.nn as nn
 import torch.nn.functional as F
 from torch import Tensor
 
+from model_spec import DEFAULT_SEQ_FEATURES
+
 # curated series reused for the temporal encoder (must exist in features.py output)
-DEFAULT_SEQ_FEATURES: tuple[str, ...] = (
-    "mstr_ret_1",
-    "mstr_rv_20",
-    "mstr_ewmavol",
-    "mstr_dd_60",
-    "mstr_pricez_20",
-    "btc_ret_1",
-    "btc_rv_20",
-    "ibit_ret_1",
-    "mstr_btc_resid_20",
-    "mstr_btc_beta_60",
-    "vix_level",
-    "tnx_chg_5",
-)
 
 PINBALL_QUANTILES: tuple[float, ...] = (0.05, 0.25, 0.5, 0.75, 0.95)
 

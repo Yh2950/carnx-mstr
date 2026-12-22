@@ -37,6 +37,7 @@ _ON_CLOUD = bool(
     or os.environ.get("STREAMLIT_SHARING_MODE")
 )
 _DEFAULT_STALENESS_H = "168" if _ON_CLOUD else "6"
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Dict, List, Optional
@@ -112,6 +113,7 @@ class DataConfig:
     retries: int = int(os.environ.get("CARNX_FETCH_RETRIES", "2"))
     retry_backoff_sec: float = float(os.environ.get("CARNX_FETCH_BACKOFF_S", "1"))
     primary_key: str = "mstr"
+    parallel: int = 6  # tickers fetched at the same time (each one as before)
 
 
 # ---------------------------------------------------------------------------
@@ -259,6 +261,9 @@ def _download_one(
 
     # yfinance may return a MultiIndex (field, ticker) column frame
     if isinstance(raw.columns, pd.MultiIndex):
+        got = set(raw.columns.get_level_values(1))
+        if got != {ticker}:  # never another asset's prices under this name
+            raise RuntimeError(f"asked for {ticker}, got {sorted(got)}")
         raw.columns = raw.columns.get_level_values(0)
     raw = raw.rename(columns=str.lower)
     raw = raw[[c for c in OHLCV_FIELDS if c in raw.columns]].copy()
@@ -433,9 +438,12 @@ def build_panel(cfg: DataConfig | None = None, force_refresh: bool = False) -> p
     frames: dict[str, pd.DataFrame] = {}
     dropped: list[str] = []
     frozen: list[str] = []
-    for key, ticker in cfg.tickers.items():
-        try:
-            df = _download_one(
+    # the wait here is for Yahoo, not for us, so the tickers go out together; the
+    # answers are read below in the order of cfg.tickers, whichever came first
+    with ThreadPoolExecutor(max_workers=max(1, cfg.parallel)) as pool:
+        answers = {
+            key: pool.submit(
+                _download_one,
                 ticker,
                 cfg.start,
                 cfg.end,
@@ -443,6 +451,11 @@ def build_panel(cfg: DataConfig | None = None, force_refresh: bool = False) -> p
                 cfg.retry_backoff_sec,
                 patch_intraday=cfg.patch_with_intraday,
             )
+            for key, ticker in cfg.tickers.items()
+        }
+    for key, ticker in cfg.tickers.items():
+        try:
+            df = answers[key].result()
         except Exception as e:  # noqa: BLE001
             df = _from_prev_cache(key)
             if df is None or len(df) < cfg.min_history_rows:
@@ -741,8 +754,9 @@ def live_quote(ticker: str = "MSTR") -> LiveQuote:
 
 
 def live_quotes(tickers=("MSTR", "BTC-USD")) -> dict[str, LiveQuote]:
-    """Batch live quotes, one Yahoo call per ticker. Cache this in the app layer."""
-    return {t: live_quote(t) for t in tickers}
+    """Batch live quotes, all tickers at once. Cache this in the app layer."""
+    with ThreadPoolExecutor(max_workers=max(1, len(tickers))) as pool:
+        return dict(zip(tickers, pool.map(live_quote, tickers)))
 
 
 def panel_freshness(panel: pd.DataFrame) -> dict[str, object]:

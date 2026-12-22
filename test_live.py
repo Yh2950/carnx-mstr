@@ -237,15 +237,14 @@ def partial() -> None:
 
 def states() -> None:
     """The whole page in every market state."""
-    from app_state import get_live_quote, get_live_quotes
+    from app_state import quote_feed
 
     for state, clock in CLOCKS.items():
         for name in ("complete", "no extended price", "no change", "MSTR missing", "nothing"):
             quotes = _quotes(clock, **VARIANTS[name])
             real = dl.live_quote
             dl.live_quote = lambda t="MSTR", q=quotes: q[t]
-            get_live_quote.clear()
-            get_live_quotes.clear()
+            quote_feed().clear()
             at = _app().run()
             dl.live_quote = real
             check(f"page: {state}, {name}", not at.exception, str([e.value for e in at.exception]))
@@ -264,13 +263,58 @@ def soft() -> None:
             return bad
 
         dl.live_quotes = broken
-        app_state.get_live_quotes.clear()
+        app_state.quote_feed().clear()
         at = _app().run()
         check(f"feed {name}: page still opens", not at.exception and "לא זמין" in _html(at))
     dl.live_quotes = real
 
 
-PARTS = {"strip": strip, "screens": screens, "partial": partial, "states": states, "soft": soft}
+def loading() -> None:
+    """The first load: tickers together, quotes that do not hold up a page, no torch."""
+    import subprocess
+    import threading
+
+    from app_state import QuoteFeed
+
+    def panel(workers: int) -> pd.DataFrame:
+        cfg = dl.DataConfig(parallel=workers)
+        return dl.build_panel(cfg, force_refresh=True)
+
+    one, many = panel(1), panel(6)
+    check("tickers together give the same panel", one.equals(many) and list(one) == list(many))
+    real = yahoo.download
+    yahoo.download = lambda ticker, **k: real("MSTR", **k)
+    try:
+        dl._download_one("GLD", "2019-06-01", None, 1, 0.0)
+        check("another asset's prices are refused", False)
+    except RuntimeError as e:
+        check("another asset's prices are refused", "asked for GLD" in str(e), str(e))
+    yahoo.download = real
+
+    calls, gate = [], threading.Event()
+
+    def fetch() -> dict:
+        calls.append(1)
+        if len(calls) > 1:
+            gate.wait(5)
+        return {"n": len(calls)}
+
+    feed = QuoteFeed(fetch)
+    check("quotes: the first page waits for them", feed.get(wait=False) == {"n": 1})
+    check("quotes: fresh ones are not asked for again", feed.get() == {"n": 1} and len(calls) == 1)
+    feed._at -= feed.FRESH + 1
+    check("quotes: a page takes the last ones meanwhile", feed.get(wait=False) == {"n": 1})
+    gate.set()
+    check("quotes: the strip waits for the new ones", feed.get() == {"n": 2})
+    feed._at -= feed.RECENT + feed.FRESH
+    check("quotes: old ones are never shown", feed.get(wait=False) == {"n": 3})
+
+    code = "import sys, app_state, screens.overview; print('torch' in sys.modules)"
+    out = subprocess.run([sys.executable, "-c", code], cwd=ROOT, capture_output=True, text=True)
+    check("the first screen does not load torch", out.stdout.strip() == "False", out.stderr[-300:])
+
+
+PARTS = {"loading": loading, "strip": strip, "screens": screens, "partial": partial, "states": states, "soft": soft}
 if __name__ == "__main__":
     for part in sys.argv[1:] or PARTS:
         print(f"\n{part}")

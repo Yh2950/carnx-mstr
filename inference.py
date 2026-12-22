@@ -33,19 +33,9 @@ import torch
 
 from dataset import AssembledData, FoldScaler, assemble
 from forecast_net import DEFAULT_SEQ_FEATURES, ExpertStrengths, ForecastNet, ModelConfig
+from model_spec import default_model_path
 from targets import TargetConfig, descale
 from walk_forward import WFConfig, _predict, _route_experts, _train_one
-
-import os as _os
-
-_BUILTIN_MODEL_PATH = "./carnx_checkpoints/production_model.pt"
-
-
-def default_model_path() -> str:
-    """Resolved live each call so ``CARNX_MODEL_PATH`` (set by tests / experiments
-    to avoid clobbering the real model) always takes effect."""
-    return _os.environ.get("CARNX_MODEL_PATH") or _BUILTIN_MODEL_PATH
-
 
 DEFAULT_MODEL_PATH = default_model_path()  # back-compat snapshot for imports
 

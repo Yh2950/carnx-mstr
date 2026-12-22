@@ -159,18 +159,23 @@ def strip_html(quotes: dict, as_of: str, *, live: bool, now: float) -> str:
 
 
 def price_strip(get_quotes, as_of: str) -> None:
-    """One line of live prices, refreshed on its own without redrawing the page."""
+    """One line of live prices, refreshed on its own without redrawing the page.
+
+    With the page, it takes the last known quotes and lets the page go on; when it
+    refreshes on its own, it waits for new ones.
+    """
+    with_page = [True]
 
     @st.fragment(run_every=st.session_state.get("sync_every"))
     def _strip():
         live = st.session_state.get("sync_on", True)
-        now = time.time()
+        wait, with_page[0] = not with_page[0], False
         # the strip is an extra: whatever goes wrong here, the page below still opens
         try:
-            body = strip_html(get_quotes(int(now // 12) if live else 0), as_of, live=live, now=now)
+            body = strip_html(get_quotes(wait=wait), as_of, live=live, now=time.time())
         except Exception:  # noqa: BLE001
             _LOG.exception("price strip")
-            body = strip_html({}, as_of, live=live, now=now)
+            body = strip_html({}, as_of, live=live, now=time.time())
         st.html(body)
 
     _strip()
