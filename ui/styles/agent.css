@@ -1,0 +1,10 @@
+/* The CARN conversation. */
+.cx-chat { display: grid; gap: .7rem; }
+.cx-msg {
+  max-width: min(94%, 62ch); width: fit-content; padding: .7rem .95rem; border-radius: 14px;
+  font-size: .9375rem; line-height: 1.65; color: var(--ink);
+}
+.cx-msg.bot { justify-self: start; background: var(--sunk); border-start-start-radius: 4px; }
+.cx-msg.me { justify-self: end; background: var(--accent); color: #fff; border-end-end-radius: 4px; }
+.cx-msg small { font-size: .875rem; color: var(--ink-3); }
+.cx-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }

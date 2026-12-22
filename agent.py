@@ -454,10 +454,10 @@ def _llm_reply(history: list[dict], analysis_json: str | None) -> str | None:
 
 def brain_label() -> str:
     if _ollama_model():
-        return "Ollama · מקומי"
+        return "מודל Ollama מקומי"
     if _anthropic_key():
-        return "Claude · חופשי"
-    return "מנוע פנימי"
+        return "Claude"
+    return "המנוע הפנימי"
 
 
 # --------------------------------------------------------------------------- #
@@ -514,108 +514,3 @@ def reply(user_text: str, *, data, get_model, last_price: float,
 
 def greeting() -> str:
     return _GREET
-
-
-# --------------------------------------------------------------------------- #
-# the panel  --  carved-mahogany chat, drawn in the sidebar
-# --------------------------------------------------------------------------- #
-def _logo_svg(size: int = 46) -> str:
-    """The agent mark: an electric coin-brain on a carved-mahogany seal --
-    the app's icon language, restyled for the agent."""
-    return f"""
-<svg width="{size}" height="{size}" viewBox="0 0 96 96" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-  <defs>
-    <radialGradient id="cxa-wood" cx="32%" cy="24%" r="88%">
-      <stop offset="0%" stop-color="#4A2314"/><stop offset="42%" stop-color="#2A130B"/>
-      <stop offset="100%" stop-color="#0A0402"/>
-    </radialGradient>
-    <linearGradient id="cxa-bolt" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#F4FDFF"/><stop offset="50%" stop-color="#7FE9FF"/>
-      <stop offset="100%" stop-color="#2FB6DC"/>
-    </linearGradient>
-    <linearGradient id="cxa-gold" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#FDF3D6"/><stop offset="45%" stop-color="#E8C079"/>
-      <stop offset="100%" stop-color="#9A6B23"/>
-    </linearGradient>
-    <filter id="cxa-glow" x="-60%" y="-60%" width="220%" height="220%">
-      <feGaussianBlur stdDeviation="2.6"/>
-    </filter>
-  </defs>
-  <circle cx="48" cy="48" r="45.5" fill="url(#cxa-wood)"/>
-  <circle cx="48" cy="48" r="45.5" fill="none" stroke="url(#cxa-gold)" stroke-width="2.6"/>
-  <circle cx="48" cy="48" r="38" fill="none" stroke="#000000" stroke-width="1.6" opacity="0.55"/>
-  <circle cx="48" cy="48" r="37" fill="none" stroke="url(#cxa-gold)" stroke-width="1.1" opacity="0.7"/>
-  <g opacity="0.5">
-    <path d="M39 19c-13 3-21 14-21 29 0 10 5 18 12 23" stroke="url(#cxa-gold)" stroke-width="1.7" fill="none" stroke-linecap="round"/>
-    <path d="M57 77c13-3 21-14 21-29 0-10-5-18-12-23" stroke="url(#cxa-gold)" stroke-width="1.7" fill="none" stroke-linecap="round"/>
-  </g>
-  <path d="M55 16 L33 51 L47 51 L39 80 L65 41 L50 41 Z"
-        fill="url(#cxa-bolt)" filter="url(#cxa-glow)" opacity="0.9"/>
-  <path d="M55 16 L33 51 L47 51 L39 80 L65 41 L50 41 Z"
-        fill="url(#cxa-bolt)" stroke="#FFFFFF" stroke-width="1.1" stroke-linejoin="round"/>
-  <g stroke="#7FE9FF" stroke-width="1.4" opacity="0.9">
-    <circle cx="29" cy="33" r="2.4" fill="#EAFBFF"/><circle cx="67" cy="61" r="2.4" fill="#EAFBFF"/>
-    <circle cx="64" cy="29" r="1.9" fill="#EAFBFF"/><circle cx="31" cy="63" r="1.9" fill="#EAFBFF"/>
-    <path d="M29 33 L44 44 M67 61 L52 50 M64 29 L52 40 M31 63 L44 52" opacity="0.45"/>
-  </g>
-</svg>"""
-
-
-def render_sidebar(*, data, get_model, last_price: float,
-                   live_price: float | None = None) -> None:
-    """Draw the CARN agent panel at the top of the sidebar.
-
-    Plain form + text_input + full st.rerun -- the reliable combo.  (st.chat_input
-    and st.container(height=) silently didn't render in the sidebar; a form inside
-    st.fragment made st.rerun(scope='fragment') raise, because a form submit does
-    a full rerun.)  data + model are @st.cache_resource so the full rerun is
-    cheap; reply() is the only real cost and it is unavoidable."""
-    ss = st.session_state
-    ss.setdefault("cx_agent_chat", [{"role": "assistant", "content": _GREET}])
-
-    with st.sidebar:
-        st.markdown(
-            f'<div class="cx-agent-head">{_logo_svg(46)}'
-            f'<div class="cx-agent-id"><b>CARN</b>'
-            f'<span>{brain_label()}</span></div></div>',
-            unsafe_allow_html=True,
-        )
-
-        # process a pending send BEFORE drawing the transcript so the new
-        # messages appear in this same run.
-        pending = ss.pop("cx_agent_send", None)
-        if pending:
-            ss["cx_agent_chat"].append({"role": "user", "content": pending})
-            with st.spinner("CARN מריץ את המודל…"):
-                try:
-                    ans = reply(pending, data=data, get_model=get_model,
-                                last_price=last_price, live_price=live_price)
-                except Exception as e:  # noqa: BLE001
-                    ans = f"נתקלתי בתקלה ({type(e).__name__}). נסה שוב."
-            ss["cx_agent_chat"].append({"role": "assistant", "content": ans})
-            ss["cx_agent_chat"] = ss["cx_agent_chat"][-24:]
-
-        for m in ss["cx_agent_chat"][-12:]:
-            who = "cx-a-me" if m["role"] == "user" else "cx-a-bot"
-            st.markdown(f'<div class="cx-a-msg {who}">{_md(m["content"])}</div>',
-                        unsafe_allow_html=True)
-
-        with st.form("cx_agent_form", clear_on_submit=True, border=False):
-            txt = st.text_input(
-                "הודעה", key="cx_agent_ta", label_visibility="collapsed",
-                placeholder="כמה שמת? באיזה שער? דבר חופשי…",
-            )
-            sent = st.form_submit_button("שלח  ⚡")
-        if sent and (txt or "").strip():
-            ss["cx_agent_send"] = txt.strip()
-            st.rerun()
-
-        st.markdown('<div class="cx-agent-rule"></div>', unsafe_allow_html=True)
-
-
-def _md(text: str) -> str:
-    import html as _h
-    t = _h.escape(text)
-    t = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", t)
-    t = re.sub(r"_(.+?)_", r"<i>\1</i>", t)
-    return t.replace("\n\n", "<br><br>").replace("\n", "<br>")

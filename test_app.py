@@ -71,6 +71,14 @@ def _():
         "config",
         "carnx",
         "theme",
+        "app_state",
+        "screens",
+        "ui.bidi",
+        "ui.components",
+        "ui.embed",
+        "ui.shell",
+        "ui.tokens",
+        "ui.translate",
         "ltr_boot",
         "brand_boot",
         "scroll_boot",
@@ -83,7 +91,8 @@ def _():
     for m in mods:
         __import__(m)
     r = subprocess.run(
-        [sys.executable, "-m", "py_compile", "mstr_app.py", *[f"{m}.py" for m in mods]],
+        [sys.executable, "-m", "py_compile", "mstr_app.py", *[f"{m.replace('.', '/')}.py" for m in mods if m != "screens"],
+         *sorted(glob.glob("screens/*.py"))],
         capture_output=True,
         text=True,
     )
@@ -239,6 +248,7 @@ def _():
         "מחזור ביטקוין → MSTR",
         "ראיות Walk-Forward",
         "סיכון ומינוף",
+        "העוזר CARN",
         "הגדרות",
     ]
     for sec in sections:
@@ -280,7 +290,7 @@ def _():
             except Exception:
                 pass
         assert not at.exception, f"[{sec}] toggle: {[str(e) for e in at.exception]}"
-        print(f"    [{sec}] OK  metrics={len(at.metric)} sliders={len(at.slider)}")
+        print(f"    [{sec}] OK  sliders={len(at.slider)} charts={len(at.get('vega_lite_chart'))}")
 
     # --- the train button ---
     at.radio(key="cx_nav_radio").set_value("הגדרות").run()
@@ -355,6 +365,14 @@ def _():
     r = subprocess.run([sys.executable, "test_prob_math.py"], capture_output=True, text=True)
     tail = (r.stdout or r.stderr).strip().splitlines()[-1:]
     assert r.returncode == 0, f"prob-math checks failed:\n{r.stdout[-2000:]}"
+    print(f"    {tail[0] if tail else 'ok'}")
+
+
+@step("8a. interface checks (test_ui.py)")
+def _():
+    r = subprocess.run([sys.executable, "test_ui.py"], capture_output=True, text=True)
+    tail = (r.stdout or r.stderr).strip().splitlines()[-1:]
+    assert r.returncode == 0, f"interface checks failed:\n{r.stdout[-2000:]}{r.stderr[-500:]}"
     print(f"    {tail[0] if tail else 'ok'}")
 
 

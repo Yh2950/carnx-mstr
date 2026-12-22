@@ -1,0 +1,73 @@
+/* Page ground, reading direction, type. */
+html, body, .stApp, [data-testid="stAppViewContainer"], [data-testid="stMain"] {
+  background: var(--ground);
+}
+body { direction: rtl; }
+.stApp, .stApp button, .stApp input, .stApp textarea { font-family: var(--font); }
+.stApp { color: var(--ink-2); font-variant-numeric: tabular-nums; }
+
+[data-testid="stMainBlockContainer"] {
+  max-width: 1120px;
+  padding: 4.5rem 2rem 5rem;
+}
+[data-testid="stMain"] [data-testid="stVerticalBlock"] { gap: var(--gap); }
+
+.stApp h1, .stApp h2, .stApp h3 {
+  color: var(--ink); font-family: var(--font); letter-spacing: 0; text-align: start;
+  padding: 0; margin: 0; text-wrap: balance;
+}
+.cx-page { padding: 0 0 .25rem; }
+.stApp .cx-page h1 { font-size: 1.75rem; line-height: 1.25; font-weight: 700; }
+.cx-page-sub {
+  margin: .35rem 0 0; font-size: 1rem; line-height: 1.6; color: var(--ink-2); max-width: 62ch;
+}
+.stApp .cx-head h2 { font-size: 1.125rem; line-height: 1.4; font-weight: 650; }
+.stApp .cx-chart-title { font-size: .9375rem; line-height: 1.45; font-weight: 600; color: var(--ink); }
+.cx-head .cx-note { margin-top: .2rem; }
+
+.cx-note {
+  margin: 0; font-size: .875rem; line-height: 1.6; color: var(--ink-3);
+  max-width: 72ch; text-wrap: pretty;
+}
+.cx-note b { color: var(--ink-2); font-weight: 600; }
+.stApp [data-testid="stMarkdownContainer"] p, .stApp [data-testid="stMarkdownContainer"] li {
+  line-height: 1.65; text-align: start;
+}
+.cx-list { margin: 0; padding: 0; list-style: none; display: grid; gap: .55rem; }
+.cx-list li {
+  position: relative; padding-inline-start: 1rem; font-size: .9375rem; line-height: 1.6;
+  color: var(--ink-2);
+}
+.cx-list li::before {
+  content: ""; position: absolute; inset-inline-start: 0; top: .65em;
+  width: 5px; height: 5px; border-radius: 50%; background: var(--accent);
+}
+.stApp code {
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: .86em;
+  color: var(--accent-deep); background: var(--accent-wash); border-radius: 5px; padding: .08em .35em;
+}
+.stApp pre, .stApp [data-testid="stCode"] { direction: ltr; text-align: left; }
+.stApp .katex, .stApp .katex-display { direction: ltr; unicode-bidi: isolate; }
+.stApp .katex-display { overflow-x: auto; overflow-y: hidden; padding: .25rem 0; }
+.stApp hr { border-color: var(--line); margin: .25rem 0; }
+
+/* script-only blocks take no room in the page flow */
+.stApp [data-testid="stElementContainer"]:has(> [data-testid="stHtml"] > script:only-child),
+.stApp [data-testid="stElementContainer"]:has(> [data-testid="stHtml"] > .cx-topbar) { position: absolute; }
+
+/* the built-in scrollbar, thin and quiet */
+* { scrollbar-width: thin; scrollbar-color: #B7C2D3 transparent; }
+[data-testid="stMain"] { overflow-x: clip; }
+
+@media (max-width: 900px) {
+  /* the last rem keeps content clear of the hosting badge at the bottom */
+  [data-testid="stMainBlockContainer"] { padding: 4.5rem 1rem 6.5rem; }
+}
+@media (max-width: 560px) {
+  :root { --gap: .85rem; }
+  .stApp .cx-page h1 { font-size: 1.5rem; }
+  .cx-page-sub { font-size: .9375rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .001ms !important; transition-duration: .001ms !important; }
+}

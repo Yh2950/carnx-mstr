@@ -1,0 +1,87 @@
+/* The components in ui/components.py. */
+.stApp [class*="st-key-card_"] {
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+  padding: 1.25rem 1.35rem; gap: 1rem;
+}
+
+.cx-row { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; }
+.cx-row .l { font-size: .9375rem; color: var(--ink-2); }
+.cx-row .v { font-size: 1rem; font-weight: 650; color: var(--ink); white-space: nowrap; }
+
+/* figures */
+.cx-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 1.1rem 1.5rem; }
+.cx-kpi { min-width: 0; }
+.cx-kpi .l { font-size: .875rem; line-height: 1.4; color: var(--ink-3); }
+.cx-kpi .v {
+  margin-top: .15rem; font-size: 1.375rem; line-height: 1.3; font-weight: 650; color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.cx-kpi .d { margin-top: .1rem; font-size: .875rem; line-height: 1.45; font-weight: 500; }
+.cx-kpi .d.up { color: var(--up); }
+.cx-kpi .d.down { color: var(--down); }
+.cx-kpi .d.flat { color: var(--ink-3); font-weight: 400; }
+.cx-kpi .d span { font-size: .7em; }
+.cx-kpi .h { margin-top: .1rem; font-size: .8125rem; line-height: 1.45; color: var(--ink-3); }
+.cx-kpis.lead .cx-kpi:first-child .v { font-size: 2.125rem; line-height: 1.15; font-weight: 700; }
+
+/* messages */
+.cx-callout {
+  border-radius: var(--radius-s); padding: .75rem .95rem; font-size: .9375rem; line-height: 1.6;
+  background: var(--accent-wash); color: var(--ink);
+}
+.cx-callout p { margin: 0; max-width: 76ch; }
+.cx-callout.warn { background: var(--warn-wash); }
+.cx-callout.bad { background: var(--bad-wash); }
+.cx-callout.good { background: var(--good-wash); }
+
+/* scales: numbers run left to right, like every axis and slider in the app */
+.cx-meter, .cx-prob, .cx-split { display: grid; gap: .5rem; }
+.cx-track { position: relative; direction: ltr; height: 10px; border-radius: 5px; background: var(--sunk); }
+.cx-track i { position: absolute; top: 0; bottom: 0; }
+.cx-track i:first-child { border-radius: 5px 0 0 5px; }
+.cx-track i:last-of-type { border-radius: 0 5px 5px 0; }
+.cx-track i.good { background: #BFE3D3; }
+.cx-track i.warn { background: #F5D9A6; }
+.cx-track i.bad { background: #F1BDB8; }
+.cx-track i.flat { background: #D5DEEB; }
+.cx-track em {
+  position: absolute; top: -4px; width: 4px; height: 18px; margin-left: -2px; border-radius: 2px;
+  background: var(--ink); box-shadow: 0 0 0 2px var(--surface);
+}
+.cx-track s { position: absolute; top: -3px; height: 16px; width: 0; border-left: 2px dashed var(--ink-3); }
+.cx-meter-ends { direction: ltr; display: flex; justify-content: space-between; font-size: .8125rem; color: var(--ink-3); }
+.cx-meter-ends span { direction: rtl; }
+.cx-meter-marks { font-size: .8125rem; color: var(--ink-3); display: flex; gap: 1rem; flex-wrap: wrap; }
+.cx-meter-marks span::before {
+  content: ""; display: inline-block; height: .8em; border-inline-start: 2px dashed var(--ink-3);
+  margin-inline-end: .4rem; vertical-align: -.1em;
+}
+.cx-bar { direction: ltr; height: 8px; border-radius: 4px; background: var(--sunk); overflow: hidden; }
+.cx-bar i { display: block; height: 100%; min-width: 2px; border-radius: 4px; background: var(--accent); }
+.cx-stack { display: flex; gap: 2px; height: 12px; }
+.cx-stack i { border-radius: 3px; min-width: 3px; }
+.cx-stack .up, .cx-keys .up { background: var(--up); }
+.cx-stack .down, .cx-keys .down { background: var(--down); }
+.cx-stack .flat, .cx-keys .flat { background: #B4BFCE; }
+.cx-stack .accent, .cx-keys .accent { background: var(--accent); }
+.cx-keys { display: flex; flex-wrap: wrap; gap: .35rem 1.1rem; font-size: .875rem; color: var(--ink-2); }
+.cx-keys u { display: inline-block; width: 9px; height: 9px; border-radius: 3px; margin-inline-end: .4rem; }
+.cx-keys b { color: var(--ink); font-weight: 600; }
+
+/* tables */
+.cx-table { overflow-x: auto; }
+.cx-table table { width: 100%; border-collapse: collapse; font-size: .9375rem; }
+.cx-table th, .cx-table td { text-align: start; padding: .55rem .6rem; border-bottom: 1px solid var(--line); }
+.cx-table th { font-size: .8125rem; font-weight: 500; color: var(--ink-3); white-space: nowrap; }
+.cx-table td { color: var(--ink); line-height: 1.5; }
+.cx-table tr:last-child td { border-bottom: 0; }
+
+@media (max-width: 560px) {
+  .stApp [class*="st-key-card_"] { padding: 1rem; }
+  .cx-kpis { grid-template-columns: 1fr 1fr; gap: 1rem .9rem; }
+  .cx-kpis .cx-kpi:last-child:nth-child(odd):not(:only-child) { grid-column: 1 / -1; }
+  .cx-kpis.lead .cx-kpi:first-child { grid-column: 1 / -1; }
+  .cx-kpis.lead .cx-kpi:last-child:nth-child(odd):not(:only-child) { grid-column: auto; }
+  .cx-kpis.lead .cx-kpi:last-child:nth-child(even) { grid-column: 1 / -1; }
+  .cx-kpi .v { font-size: 1.25rem; }
+}

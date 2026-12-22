@@ -36,6 +36,7 @@ runs/wf_fast_*/
 
 # --- headless-audit scratch ---
 m_*.png
+audit_shots/
 tv*.js
 tv_test.html
 

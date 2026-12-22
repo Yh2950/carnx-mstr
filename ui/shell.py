@@ -1,0 +1,147 @@
+"""The frame around every screen: brand, menu, data status and price strip."""
+
+from __future__ import annotations
+
+import time
+from datetime import datetime
+
+import streamlit as st
+
+from ui import components as ui
+
+# name used for routing -> menu label. The order is the menu order; the group
+# titles above items 1, 4, 7 and 10 are drawn by styles/shell.css.
+#
+# No icon fonts here on purpose: iOS Lockdown Mode blocks web fonts, and an icon
+# font that fails to load prints its raw name ("space_dashboard") on screen.
+SECTIONS: dict[str, str] = {
+    "סקירה": "סקירה",
+    "טרמינל מסחר": "טרמינל מסחר",
+    "מחזור ביטקוין → MSTR": "מחזור הביטקוין",
+    "תחזית הסתברותית": "תחזית הסתברותית",
+    "Monte Carlo": "סימולציית Monte Carlo",
+    "מחשבון הסתברויות": "מחשבון הסתברויות",
+    "אבחון סטטיסטי": "אבחון סטטיסטי",
+    "מבנים מתמטיים": "מבנים מתמטיים",
+    "ראיות Walk-Forward": "ראיות ובדיקות",
+    "סיכון ומינוף": "סיכון ומינוף",
+    "העוזר CARN": "העוזר CARN",
+    "הגדרות": "הגדרות",
+}
+
+
+_BRAND = '<span class="cx-logo" aria-hidden="true"></span><b>CARN-X</b>'
+
+
+def menu(default: str = "סקירה") -> str:
+    """Draw the menu in the side drawer and return the chosen section."""
+    names = list(SECTIONS)
+    ss = st.session_state
+    ss.setdefault("cx_section", default)
+    with st.sidebar:
+        st.html(f'<div class="cx-brand">{_BRAND}</div>')
+        with st.container(key="cx_nav"):
+            picked = st.radio(
+                "ניווט",
+                names,
+                index=names.index(ss["cx_section"]) if ss["cx_section"] in names else 0,
+                format_func=SECTIONS.get,
+                label_visibility="collapsed",
+                key="cx_nav_radio",
+            )
+    ss["cx_section"] = picked or default
+    # the same mark in the top bar, for when the menu is closed (always, on a phone)
+    st.html(f'<div class="cx-topbar">{_BRAND}</div>')
+    return ss["cx_section"]
+
+
+def data_status(state, *, rows: int, model_time: float) -> None:
+    """Freshness, live sync and refresh, folded away under the menu."""
+    fresh = state.fresh
+    title = "נתונים וסנכרון" if fresh["is_current"] else "הנתונים לא עדכניים"
+    with st.sidebar.expander(title):
+        if fresh["is_current"]:
+            ui.note(f"מעודכן לסגירה האחרונה, {fresh['expected_last_session']}.")
+        else:
+            ui.callout(
+                f"חסרים {fresh['sessions_behind']} ימי מסחר: הנתונים עד "
+                f"{fresh['panel_last_date']}, והסגירה האחרונה היא {fresh['expected_last_session']}.",
+                "warn",
+            )
+        on = st.toggle(
+            "מחיר חי",
+            value=st.session_state.get("sync_on", True),
+            key="sync_on",
+            help="מושך את מחירי MSTR וביטקוין מ-Yahoo ומרענן לבד",
+        )
+        every = {"15 שנ'": 15, "30 שנ'": 30, "60 שנ'": 60}
+        if on:
+            pick = st.segmented_control(
+                "תדירות רענון", list(every), default="30 שנ'", key="sync_iv"
+            )
+            st.session_state["sync_every"] = every.get(pick, 30)
+        else:
+            st.session_state["sync_every"] = None
+        if st.button("טעינה מחדש", key="cx_refresh", width="stretch"):
+            st.cache_data.clear()
+            st.cache_resource.clear()
+            st.rerun()
+        trained = (
+            f"המודל אומן ב-{datetime.fromtimestamp(model_time):%d.%m.%Y}" if model_time else ""
+        )
+        ui.note(f"{rows:,} ימי מסחר בנתונים. {trained}".strip())
+
+
+_MARKET = {
+    "regular": "השוק פתוח",
+    "pre": "לפני הפתיחה",
+    "post": "אחרי הסגירה",
+    "closed": ("השוק סגור", ""),
+    "holiday": ("חג, השוק סגור", ""),
+}
+
+
+def price_strip(get_quotes, as_of: str) -> None:
+    """One line of live prices, refreshed on its own without redrawing the page."""
+
+    @st.fragment(run_every=st.session_state.get("sync_every"))
+    def _strip():
+        live = st.session_state.get("sync_on", True)
+        try:
+            quotes = get_quotes(int(time.time() // 12) if live else 0)
+        except Exception:  # noqa: BLE001 -- a live-data hiccup must never break the page
+            quotes = {}
+        cells = []
+        for ticker, name in (("MSTR", "MSTR"), ("BTC-USD", "Bitcoin")):
+            q = quotes.get(ticker)
+            if not q or q.price is None:
+                continue
+            ext = q.market_state in ("pre", "post") and q.extended_price is not None
+            price = q.extended_price if ext else q.price
+            chg = q.extended_change_pct if ext else q.change_pct
+            move = (
+                f'<span class="{"up" if chg >= 0 else "down"}">{ui.text(f"{chg:+.2f}%")}</span>'
+                if chg is not None
+                else ""
+            )
+            cells.append(
+                f'<span class="q">{ui.text(name)} <b>{ui.text(f"${price:,.2f}")}</b>{move}</span>'
+            )
+        if not cells:
+            st.html(
+                '<div class="cx-strip"><span class="s">'
+                f"{ui.text(f'מחיר חי לא זמין כרגע. המסכים מציגים את סגירת {as_of}.')}</span></div>"
+            )
+            return
+        main = quotes.get("MSTR") or next(iter(quotes.values()))
+        label, cls = _MARKET.get(main.market_state, ("", ""))
+        state = f'<span class="s"><i class="dot {cls}"></i>{ui.text(label)}</span>' if label else ""
+        age = max(0, int(time.time() - main.epoch))
+        when = f"עודכן לפני {age} שנ', המודל עובד על סגירת {as_of}"
+        if not live:
+            when = f"המחיר החי כבוי, המודל עובד על סגירת {as_of}"
+        st.html(
+            f'<div class="cx-strip">{"".join(cells)}{state}<span class="s">{ui.text(when)}</span></div>'
+        )
+
+    _strip()

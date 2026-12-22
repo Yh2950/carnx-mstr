@@ -1,0 +1,90 @@
+/* Top bar, menu, price strip. */
+[data-testid="stHeader"] {
+  height: var(--bar-h); min-height: var(--bar-h);
+  background: var(--surface); border-bottom: 1px solid var(--line);
+}
+/* hosting extras (Fork, GitHub, deploy) are for the developer, not the reader */
+[data-testid="stToolbarActions"], [data-testid="stAppDeployButton"], [data-testid="stDecoration"] {
+  display: none !important;
+}
+[data-testid="stSidebar"] { background: var(--surface); }
+.cx-brand { display: flex; align-items: center; gap: .65rem; }
+/* the picture lies over a coin drawn in CSS, so there is always a mark */
+.cx-logo, .cx-coin {
+  display: inline-block; flex: 0 0 auto; background-color: #14103A; background-size: cover;
+  background-position: center;
+  --drawn: radial-gradient(circle at 50% 50%, #F2B45C 0 26%, #A86A22 27% 32%, transparent 33%),
+    conic-gradient(from 30deg, #4FB8FF, #2A5BD7, #C43DBE, #FF7AD9, #4FB8FF);
+}
+.cx-logo { width: 36px; height: 36px; border-radius: 10px; background-image: var(--logo), var(--drawn); }
+.cx-coin { width: 64px; height: 64px; border-radius: 50%; background-image: var(--coin), var(--drawn); }
+.cx-topbar {
+  position: fixed; z-index: 1000001; top: 0; left: 50%; transform: translateX(-50%);
+  height: var(--bar-h); display: none; align-items: center; gap: .6rem; pointer-events: none;
+}
+.cx-topbar b { font-size: 1.125rem; font-weight: 700; color: var(--ink); direction: ltr; }
+.stApp:has([data-testid="stSidebar"][aria-expanded="false"]) .cx-topbar { display: flex; }
+@media (max-width: 900px) { .cx-topbar { display: flex; } }
+.cx-brand b { font-size: 1.125rem; font-weight: 700; color: var(--ink); direction: ltr; }
+
+.cx-strip {
+  display: flex; align-items: center; flex-wrap: wrap; gap: .3rem 1.4rem;
+  font-size: .9375rem; color: var(--ink-2);
+}
+.cx-strip .q { display: inline-flex; gap: .45rem; align-items: baseline; white-space: nowrap; }
+.cx-strip .q b { font-weight: 650; color: var(--ink); }
+.cx-strip .up { color: var(--up); font-weight: 500; }
+.cx-strip .down { color: var(--down); font-weight: 500; }
+.cx-strip .s { font-size: .8125rem; color: var(--ink-3); }
+.cx-strip .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #98A4B5; margin-inline-end: .4rem; }
+.cx-strip .dot.open { background: var(--up); }
+.cx-strip .dot.ext { background: #D08A1A; }
+
+/* menu: one vertical list, grouped */
+.st-key-cx_nav [role="radiogroup"] { display: flex; flex-direction: column; flex-wrap: nowrap; gap: 2px; width: 100%; }
+.st-key-cx_nav [data-testid="stRadio"], .st-key-cx_nav [data-testid="stElementContainer"] { width: 100% !important; }
+.st-key-cx_nav [role="radiogroup"] > * { width: 100%; margin: 0; }
+.st-key-cx_nav [role="radiogroup"] label {
+  display: flex; align-items: center; width: 100%; min-height: 40px; margin: 0;
+  padding: .4rem .75rem; border-radius: var(--radius-s); cursor: pointer;
+}
+.st-key-cx_nav [role="radiogroup"] label p { font-size: .9375rem; line-height: 1.4; color: var(--ink-2); }
+.st-key-cx_nav [role="radiogroup"] label:hover { background: var(--sunk); }
+.st-key-cx_nav [role="radiogroup"] label:has(input:checked) { background: var(--accent-wash); }
+.st-key-cx_nav [role="radiogroup"] label:has(input:checked) p { color: var(--accent-deep); font-weight: 600; }
+.st-key-cx_nav [role="radiogroup"] label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: -2px; }
+.st-key-cx_nav [role="radiogroup"] label div:has(+ [data-testid="stMarkdownContainer"]) { display: none; }
+.st-key-cx_nav [role="radiogroup"] > *:nth-child(3n+1) { position: relative; margin-top: 2.5rem; }
+.st-key-cx_nav [role="radiogroup"] > *:nth-child(3n+1)::before {
+  position: absolute; bottom: calc(100% + .3rem); inset-inline-start: .75rem;
+  font-size: .8125rem; color: var(--ink-3); pointer-events: none;
+}
+.st-key-cx_nav [role="radiogroup"] > *:nth-child(1) { margin-top: 1.6rem; }
+.st-key-cx_nav [role="radiogroup"] > *:nth-child(1)::before { content: "שוק"; }
+.st-key-cx_nav [role="radiogroup"] > *:nth-child(4)::before { content: "תחזית"; }
+.st-key-cx_nav [role="radiogroup"] > *:nth-child(7)::before { content: "ניתוח"; }
+.st-key-cx_nav [role="radiogroup"] > *:nth-child(10)::before { content: "ניהול"; }
+
+/* the drawer sits on the right; Streamlit slides a closed one to the left */
+[data-testid="stSidebar"][aria-expanded="false"] { transform: translateX(320px) !important; visibility: hidden; }
+[data-testid="stSidebar"] [data-testid="stSidebarHeader"] { height: 3rem; margin-bottom: 0; }
+@media (max-width: 900px) {
+  [data-testid="stSidebar"][aria-expanded="true"] {
+    position: fixed !important; inset: 0 0 0 auto; width: min(300px, 84vw) !important; height: 100% !important;
+    z-index: 1000002; box-shadow: 0 0 0 100vmax rgba(16, 24, 40, .38);
+  }
+}
+/* open and close buttons, drawn here so they never depend on an icon font */
+[data-testid="stExpandSidebarButton"], [data-testid="stSidebarCollapseButton"] button {
+  width: 44px !important; height: 44px !important; border-radius: var(--radius-s);
+  background: center / 22px no-repeat;
+}
+[data-testid="stExpandSidebarButton"] > *, [data-testid="stSidebarCollapseButton"] button > * { display: none !important; }
+[data-testid="stExpandSidebarButton"] {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' stroke='%23101828' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M4 7h16M4 12h16M4 17h16'/%3E%3C/svg%3E");
+}
+[data-testid="stSidebar"][aria-expanded="true"] [data-testid="stSidebarCollapseButton"],
+[data-testid="stSidebar"][aria-expanded="true"] [data-testid="stSidebarCollapseButton"] button { visibility: visible !important; opacity: 1; }
+[data-testid="stSidebarCollapseButton"] button {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' stroke='%23101828' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M6 6l12 12M18 6L6 18'/%3E%3C/svg%3E");
+}

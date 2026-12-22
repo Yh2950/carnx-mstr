@@ -12,13 +12,16 @@ Exit 0 == every screen fits an iPhone with no sideways scroll.
 
 from __future__ import annotations
 
+import os
 import sys
 import time
 
 from playwright.sync_api import sync_playwright
 
 PORT = 8599
-SHOT = "--shot" in sys.argv
+SHOT = "--shot" in sys.argv  # pictures go to ./audit_shots/
+SHOTS = "audit_shots"
+CHROME = os.environ.get("CHROME_PATH")  # default: the Chromium Playwright installed
 for i, a in enumerate(sys.argv):
     if a == "--port" and i + 1 < len(sys.argv):
         PORT = int(sys.argv[i + 1])
@@ -31,19 +34,9 @@ UA = (
     "AppleWebKit/605.1.15 (KhtML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1"
 )
 
-SCREENS = [
-    "סקירה",
-    "טרמינל מסחר",
-    "מחשבון הסתברויות",
-    "אבחון סטטיסטי",
-    "תחזית הסתברותית",
-    "Monte Carlo",
-    "מבנים מתמטיים",
-    "מחזור ביטקוין → MSTR",
-    "ראיות Walk-Forward",
-    "סיכון ומינוף",
-    "הגדרות",
-]
+from ui.shell import SECTIONS  # noqa: E402
+
+SCREENS = list(SECTIONS.values())  # menu labels, in menu order
 
 _OVERFLOW_JS = r"""
 () => {
@@ -144,7 +137,7 @@ def main() -> int:
     url = f"http://localhost:{PORT}/"
     fails = []
     with sync_playwright() as p:
-        browser = p.chromium.launch(headless=True, executable_path="/usr/bin/google-chrome")
+        browser = p.chromium.launch(headless=True, executable_path=CHROME)
         ctx = browser.new_context(
             viewport=VIEWPORT,
             device_scale_factor=DEVICE_SCALE,
@@ -159,17 +152,16 @@ def main() -> int:
         page.wait_for_selector('[data-testid="stAppViewContainer"]', timeout=45000)
         page.wait_for_timeout(3500)
 
-        # Fixed iPhone viewport throughout. The mobile sidebar is a fixed
-        # overlay (see theme.py) so it does not reflow stMain -- we navigate
-        # with it open, via a pure-JS click that needs no element geometry.
-        radio = page.locator('[data-testid="stSidebar"] [data-testid="stRadioOption"]')
-        radio.first.wait_for(state="attached", timeout=20000)
+        # The menu is a drawer on a phone: it overlays the page, so the audit
+        # opens it, picks a section, and checks that it closed again.
+        options = page.locator(".st-key-cx_nav [role=radiogroup] label")
+        options.first.wait_for(state="attached", timeout=20000)
 
         for idx, sc in enumerate(SCREENS):
             t0 = time.time()
             try:
                 _open_sidebar(page)
-                radio.nth(idx).locator("input").evaluate("el => el.click()")
+                options.nth(idx).click(force=True)
             except Exception as e:
                 fails.append(f"{sc}: could not navigate ({type(e).__name__})")
                 continue
@@ -181,7 +173,9 @@ def main() -> int:
             except Exception:
                 pass
             page.wait_for_timeout(2800)
-            _close_sidebar(page)
+            if _sidebar_open(page):
+                fails.append(f"{sc}: the menu stayed open after a pick")
+                _close_sidebar(page)
             page.wait_for_timeout(600)
             page.evaluate("window.scrollTo(0, 0)")
 
@@ -199,11 +193,8 @@ def main() -> int:
                 f"  [{status}] {sc:26s} hscroll={hs:>3}px  offenders={len(offs):>2}  ({time.time() - t0:.1f}s)"
             )
             if SHOT:
-                safe = sc.replace(" ", "_").replace("/", "-")
-                page.screenshot(
-                    path=f"/tmp/claude-1000/-home-yedidyahkim-Desktop/c19fc0c5-5629-40d4-9627-9e9a76b4ffca/scratchpad/m_{safe}.png",
-                    full_page=True,
-                )
+                os.makedirs(SHOTS, exist_ok=True)
+                page.screenshot(path=f"{SHOTS}/{idx + 1:02d}.png")
 
         browser.close()
 

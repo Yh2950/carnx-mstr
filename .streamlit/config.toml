@@ -1,38 +1,32 @@
-# CARN-X  --  calm, white theme with a blue/cyan accent family (cosmetic only;
-# no behaviour/logic touched). See theme.py for the full stylesheet.
+# CARN-X  --  Streamlit's own theme, matched to ui/tokens.py.
+# The stylesheet that does the rest is in ui/styles/.
 
-# Serves ./static/* at <app-url>/app/static/* -- Streamlit's own built-in
-# static file route, reading straight from this repo's checked-in files.
-# No filesystem write at runtime, so unlike the old approach (copying icons
-# into Streamlit's *installed package* static dir) this works on Streamlit
-# Community Cloud. iOS's "Add to Home Screen" icon fetch also needs a real
-# fetchable URL -- it does not reliably honour a data: URI -- which this
-# gives it, where the earlier data-URI icons didn't.
+# Serves ./static/* at <app-url>/app/static/* -- Streamlit's built-in static
+# file route. Used only for the home-screen icons, which iOS insists on fetching
+# from a real address; the logo and the font are embedded (ui/embed.py).
 [server]
 enableStaticServing = true
 
+[client]
+toolbarMode = "minimal"
+
 [theme]
 base = "light"
-primaryColor = "#2F6FED"
-backgroundColor = "#FFFFFF"
-secondaryBackgroundColor = "#EAF2FF"
-textColor = "#0B1220"
-linkColor = "#1D4FBD"
-borderColor = "#C9DBF5"
+primaryColor = "#2A5BD7"
+backgroundColor = "#F6F8FB"
+secondaryBackgroundColor = "#FFFFFF"
+textColor = "#101828"
+linkColor = "#1E47A8"
+borderColor = "#DFE5EE"
 showWidgetBorder = true
-baseRadius = "0.6rem"
-baseFontSize = 15
-
-font = "'Inter':https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
-headingFont = "'Inter':https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
-codeFont = "'IBM Plex Mono':https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&display=swap"
-
-chartCategoricalColors = [
-  "#2F6FED", "#1E8E3E", "#D68A1D", "#D33B2C",
-  "#00AEEF", "#7B68F0", "#3D7FE0", "#D0499D",
-]
+baseRadius = "0.55rem"
+baseFontSize = 16
+# Heebo itself is embedded by ui/embed.py
+font = "Heebo, system-ui, sans-serif"
+headingFont = "Heebo, system-ui, sans-serif"
+chartCategoricalColors = ["#2A5BD7", "#E07A1F", "#8A4FD3", "#C43D7A"]
 
 [theme.sidebar]
-backgroundColor = "#EAF2FF"
-secondaryBackgroundColor = "#F5FAFF"
-borderColor = "#C9DBF5"
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#EEF2F8"
+borderColor = "#DFE5EE"

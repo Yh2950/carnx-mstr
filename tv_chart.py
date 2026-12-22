@@ -26,41 +26,29 @@ from typing import Optional
 import numpy as np
 import pandas as pd
 
+from ui import tokens as T
+from ui.embed import font_faces
+
 _LWC_CDN = "https://cdn.jsdelivr.net/npm/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"
 
-# deep-navy plate, antique-gold accent -- matches theme.py
-_DARK = dict(
-    bg="#14122B",
-    grid="rgba(200,200,255,0.06)",
-    border="#2C2A44",
-    text="#A9ACCB",
-    strong="#F2F1FA",
-    panel="#0B0A1E",
-    up="#3DDC97",
-    down="#FF6B7A",
-    accent="#9B8CFF",
-    violet="#B08CFF",
-    amber="#9B8CFF",
-    pink="#FF6EC7",
-    wm="rgba(155,140,255,0.10)",
-)
-# the instrument commits to one look; kept identical so an unexpected
-# "light" theme signal can never flash a white chart
+# one light look, from the same tokens as the rest of the app
 _LIGHT = dict(
-    bg="#14122B",
-    grid="rgba(200,200,255,0.06)",
-    border="#2C2A44",
-    text="#A9ACCB",
-    strong="#F2F1FA",
-    panel="#0B0A1E",
-    up="#3DDC97",
-    down="#FF6B7A",
-    accent="#9B8CFF",
-    violet="#B08CFF",
-    amber="#9B8CFF",
-    pink="#FF6EC7",
-    wm="rgba(155,140,255,0.10)",
+    bg=T.SURFACE,
+    grid="#EDF0F5",
+    border=T.LINE,
+    text=T.INK_3,
+    strong=T.INK,
+    panel=T.SURFACE,
+    up="#1E9E70",
+    down="#D9544B",
+    accent=T.ACCENT,
+    violet=T.VIOLET,
+    amber=T.BTC,
+    pink=T.MAGENTA,
+    wm="rgba(0,0,0,0)",
 )
+# kept for callers that still pass dark=True; the app has no dark mode
+_DARK = _LIGHT
 
 
 def price_chart_html(
@@ -173,6 +161,7 @@ def price_chart_html(
 
     return (
         _TEMPLATE.replace("__CDN__", _LWC_CDN)
+        .replace("__FONT__", font_faces())
         .replace("__PAYLOAD__", payload)
         .replace("__BG__", pal["bg"])
         .replace("__TEXT__", pal["text"])
@@ -204,41 +193,52 @@ def forecast_cone(mc_result, start_date, add_trading_days) -> dict:
 
 
 # ------------------------------------------------------------------ template
-_TEMPLATE = r"""<!doctype html><html><head><meta charset="utf-8">
+_TEMPLATE = r"""<!doctype html><html lang="he"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
+  __FONT__
   :root{ --bg:__BG__; --text:__TEXT__; --strong:__STRONG__; --grid:__GRID__;
          --border:__BORDER__; --accent:__ACCENT__; --panel:__PANEL__; }
   html,body{margin:0;height:100%;background:var(--bg);
-    font:12px/1.4 ui-monospace,SFMono-Regular,"IBM Plex Mono",Menlo,monospace;color:var(--text)}
+    font:13px/1.45 Heebo,system-ui,-apple-system,Arial,sans-serif;
+    font-variant-numeric:tabular-nums;color:var(--text)}
   #app{position:absolute;inset:0;display:flex;flex-direction:column}
-  #tb{display:flex;align-items:center;gap:.35rem;flex-wrap:wrap;
-      padding:.4rem .55rem;border-bottom:1px solid var(--border);background:var(--panel)}
-  #tb .grp{display:flex;gap:.15rem;align-items:center}
-  #tb .sep{width:1px;height:16px;background:var(--border);margin:0 .2rem}
-  #tb button{font:500 10px ui-monospace,monospace;letter-spacing:.04em;color:var(--text);
-    background:transparent;border:1px solid var(--border);border-radius:5px;
-    padding:.2rem .45rem;cursor:pointer;white-space:nowrap}
-  #tb button:hover{color:var(--strong);border-color:var(--accent)}
-  #tb button.on{color:var(--bg);background:var(--accent);border-color:var(--accent)}
-  #legend{flex:1;min-width:170px;font-size:11px;color:var(--text);padding-left:.2rem}
-  #legend b{color:var(--strong);font-weight:600}
-  #charts{flex:1;position:relative;display:flex;flex-direction:column}
+  /* readout on top, one scrolling row of controls under it */
+  #legend{display:flex;flex-wrap:wrap;gap:.1rem .8rem;padding:0 .25rem .5rem;min-height:2.8em}
+  #legend b{color:var(--strong);font-weight:650}
+  #legend .tags{flex-basis:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #tb{display:flex;align-items:center;gap:.5rem;padding:0 0 .6rem;
+      overflow-x:auto;scrollbar-width:none;direction:rtl}
+  #tb::-webkit-scrollbar{display:none}
+  #tb .grp{display:flex;gap:2px;flex:0 0 auto;background:#EEF2F8;border-radius:9px;padding:3px}
+  #tb .grp:empty{display:none}
+  #tb .grp.ltr{direction:ltr}
+  #tb button{font:500 13px/1 Heebo,system-ui,Arial,sans-serif;color:#3D4A5F;background:transparent;
+    border:0;border-radius:7px;min-height:32px;padding:0 .7rem;cursor:pointer;white-space:nowrap}
+  #tb button:hover{color:var(--strong)}
+  #tb button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+  #tb button.on{color:var(--strong);background:#fff;box-shadow:0 1px 2px rgba(16,24,40,.14)}
+  /* indicators switch on and off one by one, so they look like toggles, not tabs */
+  #tb #g-ind{background:transparent;padding:0;gap:.35rem}
+  #tb #g-ind button{border:1px solid var(--border);border-radius:999px}
+  #tb #g-ind button.on{color:#1E47A8;border-color:var(--accent);background:#EAF0FD;box-shadow:none}
+  #charts{flex:1;position:relative;display:flex;flex-direction:column;min-height:0}
   .pane{position:relative;width:100%}
-  #main{flex:1}
+  #main{flex:1;min-height:0}
   .sub{height:96px;border-top:1px solid var(--border)}
-  .plabel{position:absolute;left:8px;top:4px;z-index:4;font-size:10px;
-    letter-spacing:.06em;color:var(--text);pointer-events:none}
+  .plabel{position:absolute;left:4px;top:4px;z-index:4;font-size:12px;color:var(--text);
+    background:rgba(255,255,255,.8);padding:0 4px;border-radius:4px;pointer-events:none}
 </style></head>
 <body><div id="app">
+  <div id="legend"></div>
   <div id="tb">
-    <div id="legend"></div>
-    <div class="grp" id="g-type"></div><div class="sep"></div>
-    <div class="grp" id="g-scale"></div><div class="sep"></div>
-    <div class="grp" id="g-ind"></div><div class="sep"></div>
-    <div class="grp" id="g-range"></div>
+    <div class="grp ltr" id="g-range"></div>
+    <div class="grp" id="g-type"></div>
+    <div class="grp" id="g-scale"></div>
+    <div class="grp ltr" id="g-ind"></div>
   </div>
   <div id="charts">
-    <div class="pane" id="main"><div class="plabel" id="lbl-main"></div></div>
+    <div class="pane" id="main"></div>
   </div>
 </div>
 <script src="__CDN__"></script>
@@ -247,10 +247,10 @@ _TEMPLATE = r"""<!doctype html><html><head><meta charset="utf-8">
 var P = __PAYLOAD__, pal = P.pal;
 var LWC = window.LightweightCharts;
 var lg = document.getElementById('legend');
-if (!LWC){ lg.textContent = 'chart engine unavailable (offline)'; return; }
+if (!LWC){ lg.dir='rtl'; lg.textContent = 'הגרף לא נטען. כדאי לבדוק את החיבור לרשת ולרענן.'; return; }
 
 var C = P.candles;
-if (!C.length){ lg.textContent = 'אין נתונים'; return; }
+if (!C.length){ lg.dir='rtl'; lg.textContent = 'אין נתונים להצגה.'; return; }
 var T  = C.map(function(b){return b.time;});
 var O  = C.map(function(b){return b.open;});
 var H  = C.map(function(b){return b.high;});
@@ -283,7 +283,7 @@ function ic(key,fn){ if(!(key in IC)) IC[key]=fn(); return IC[key]; }
 function mkChart(el,extra){
   return LWC.createChart(el, Object.assign({
     autoSize:true,
-    layout:{background:{color:pal.bg},textColor:pal.text,fontFamily:'ui-monospace, monospace',fontSize:11},
+    layout:{background:{color:pal.bg},textColor:pal.text,fontFamily:'Heebo, system-ui, Arial, sans-serif',fontSize:12},
     grid:{vertLines:{color:pal.grid},horzLines:{color:pal.grid}},
     rightPriceScale:{borderColor:pal.grid},
     timeScale:{borderColor:pal.grid,rightOffset:6},
@@ -295,10 +295,9 @@ function mkChart(el,extra){
 var scaleModeMap={linear:0,log:1,percent:2};
 var main = mkChart(document.getElementById('main'), {
   rightPriceScale:{borderColor:pal.grid,mode:scaleModeMap[P.scale]||0},
-  watermark:{visible:true,text:P.title+'  ·  CARN-X',color:pal.wm,fontSize:44,
-    horzAlign:'center',vertAlign:'center',fontFamily:'Space Grotesk, monospace'},
+  localization:{locale:'en-GB',dateFormat:'dd/MM/yyyy'},
+  handleScroll:{vertTouchDrag:false},   /* a vertical swipe scrolls the page, not the chart */
 });
-document.getElementById('lbl-main').textContent = P.title + (P.subtitle?('  ·  '+P.subtitle):'');
 
 /* ---- time-scale sync ---- */
 var subs={}, syncing=false;
@@ -320,7 +319,7 @@ var OVL=[
   ['EMA50', pal.violet, 1,   function(){return ema(CL,50);}],
   ['SMA20', pal.accent, 1,   function(){return sma(CL,20);}],
   ['SMA50', pal.violet, 1,   function(){return sma(CL,50);}],
-  ['SMA200',pal.amber,  1.6, function(){return sma(CL,200);}],
+  ['SMA200',pal.strong, 2, function(){return sma(CL,200);}],
 ];
 function ovlRaw(tag){ var d=OVL.filter(function(x){return x[0]===tag;})[0]; return d?ic('raw:'+tag,d[3]):null; }
 function buildIndicators(){
@@ -372,12 +371,15 @@ function setPrice(type){
     priceSeries.createPriceLine({price:pl.price,color:pl.color||pal.amber,lineWidth:1,
       lineStyle:2,axisLabelVisible:true,title:pl.title||''});
   });
+  /* whole dollars on the axis once cents stop mattering */
+  if(CL[CL.length-1]>=1000) priceSeries.applyOptions({priceFormat:{type:'price',precision:0,minMove:1}});
   buildIndicators();
 }
 
 /* ---- volume overlay ---- */
 if(P.vols.length){
-  var vs=main.addHistogramSeries({priceFormat:{type:'volume'},priceScaleId:'vol'});
+  var vs=main.addHistogramSeries({priceFormat:{type:'volume'},priceScaleId:'vol',
+    lastValueVisible:false,priceLineVisible:false});
   main.priceScale('vol').applyOptions({scaleMargins:{top:0.86,bottom:0}});
   vs.setData(P.vols);
 }
@@ -415,7 +417,7 @@ function addSub(kind){
     var s=ch.addLineSeries({color:pal.accent,lineWidth:1.5,priceLineVisible:false,lastValueVisible:false});
     s.setData(pts(rsiCalc(CL,14)));
     [30,50,70].forEach(function(lv){s.createPriceLine({price:lv,color:pal.grid,lineWidth:1,
-      lineStyle:lv===50?3:2,axisLabelVisible:true});});
+      lineStyle:lv===50?3:2,axisLabelVisible:false});});
   } else {
     var mm=macdCalc(CL);
     var hs=ch.addHistogramSeries({priceLineVisible:false});
@@ -443,9 +445,9 @@ function paint(bar){
   var i = T.indexOf(bar.time); if(i<0) i=C.length-1;
   var chg = bar.open ? (bar.close/bar.open-1)*100 : 0;
   var col = chg>=0?pal.up:pal.down;
-  var s = '<b>'+P.title+'</b> &nbsp; O '+nf(bar.open)+'  H '+nf(bar.high)+'  L '+nf(bar.low)
-        + '  C <b style="color:'+col+'">'+nf(bar.close)+'</b>'
-        + '  <span style="color:'+col+'">('+(chg>=0?'+':'')+chg.toFixed(2)+'%)</span>';
+  var s = '<b>'+P.title+'</b><span>O '+nf(bar.open)+'</span><span>H '+nf(bar.high)
+        + '</span><span>L '+nf(bar.low)+'</span><span>C <b style="color:'+col+'">'+nf(bar.close)
+        + '</b></span><span style="color:'+col+'">'+(chg>=0?'+':'')+chg.toFixed(2)+'%&nbsp;<bdi>מהפתיחה</bdi></span>';
   var tags=[];
   Object.keys(indState).forEach(function(k){
     if(!indState[k] || k==='VWAP') return;
@@ -453,7 +455,7 @@ function paint(bar){
     var raw=ovlRaw(k); if(raw && raw[i]!=null) tags.push(k+' '+nf(raw[i]));
   });
   if(subs.rsi) tags.push('RSI '+nf(ic('rsiv',function(){return rsiCalc(CL,14);})[i],1));
-  if(tags.length) s += '&nbsp;&nbsp;<span style="opacity:.72">'+tags.join('   ')+'</span>';
+  if(tags.length) s += '<span class="tags">'+tags.join(' &nbsp;·&nbsp; ')+'</span>';
   lg.innerHTML = s;
 }
 paint();
@@ -461,6 +463,9 @@ main.subscribeCrosshairMove(function(p){
   var b = p && p.seriesData && p.seriesData.get(priceSeries);
   paint(b && b.close!=null ? b : null);
 });
+
+/* the default view runs to the end of the forecast, so the cone is on screen */
+var END=(P.forecast&&P.forecast.dates)?P.forecast.dates[P.forecast.dates.length-1]:C[C.length-1].time;
 
 /* ---- toolbar ---- */
 function grp(id, items, isActive, onPick){
@@ -474,12 +479,12 @@ function grp(id, items, isActive, onPick){
 }
 function single(g,b){ [].forEach.call(g.children,function(x){x.classList.remove('on');}); b.classList.add('on'); }
 if(P.toolbar){
-  grp('g-type',[['נרות','candles'],['HA','heikin'],['קו','line'],['שטח','area']],
+  grp('g-type',[['נרות','candles'],['Heikin-Ashi','heikin'],['קו','line'],['שטח','area']],
     function(v){return v===priceType;}, function(v,b,g){ single(g,b); setPrice(v); paint(); });
-  grp('g-scale',[['לינארי','linear'],['לוג','log'],['%','percent']],
+  grp('g-scale',[['לינארי','linear'],['לוג','log'],['אחוזים','percent']],
     function(v){return v===P.scale;}, function(v,b,g){ single(g,b);
       main.priceScale('right').applyOptions({mode:scaleModeMap[v]}); });
-  grp('g-ind',[['EMA21','EMA21'],['EMA50','EMA50'],['SMA200','SMA200'],['BB','BB'],['VWAP','VWAP'],
+  grp('g-ind',[['EMA21','EMA21'],['EMA50','EMA50'],['SMA50','SMA50'],['SMA200','SMA200'],['BB','BB'],['VWAP','VWAP'],
     ['RSI','#rsi'],['MACD','#macd']],
     function(v){ return v==='#rsi'?!!subs.rsi : v==='#macd'?!!subs.macd : !!indState[v]; },
     function(v,b){
@@ -490,14 +495,14 @@ if(P.toolbar){
 } else if(!((P.overlays&&P.overlays.length)||P.subtitle)){
   document.getElementById('tb').style.display='none';
 }
-grp('g-range',[['1M',21],['3M',63],['6M',126],['1Y',252],['2Y',504],['ALL',0]],
+grp('g-range',[['1M',21],['3M',63],['6M',126],['1Y',252],['2Y',504],['הכול',0]],
   function(){return false;}, function(n,b,g){
     single(g,b); var L=C.length;
     if(n===0||n>=L){ main.timeScale().fitContent(); return; }
-    main.timeScale().setVisibleRange({from:C[Math.max(0,L-n)].time,to:C[L-1].time});
+    main.timeScale().setVisibleRange({from:C[Math.max(0,L-n)].time,to:END});
   });
 
-if(C.length>252) main.timeScale().setVisibleRange({from:C[C.length-252].time,to:C[C.length-1].time});
+if(C.length>252) main.timeScale().setVisibleRange({from:C[C.length-252].time,to:END});
 else main.timeScale().fitContent();
 var rb=document.querySelectorAll('#g-range button'); if(rb[3]) rb[3].classList.add('on');
 })();

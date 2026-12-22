@@ -44,7 +44,7 @@ from __future__ import annotations
 import base64
 
 _APP_NAME = "CARN-X"
-_THEME = "#EAF2FF"       # the ground -- matches theme.py --ink-edge
+_THEME = "#FFFFFF"  # the top bar -- matches --surface in ui/styles/tokens.css
 _STATIC = "./app/static"  # Streamlit's app-level static route (see config.toml)
 
 
@@ -65,12 +65,21 @@ def render() -> None:
             "for(var k in attrs){ e.setAttribute(k, attrs[k]); }"
             "return e;"
             "}"
+            # Streamlit already serves page_icon from a working address. Keep it,
+            # and offer it to iOS too; switch to static/ only once that proves reachable.
+            "var cur=document.querySelector('link[rel~=icon]');"
+            "var touch=mk('link',{rel:'apple-touch-icon',href:cur?cur.href:S+'/icon-180.png'});"
+            "H.appendChild(touch);"
+            "var probe=new Image();"
+            "probe.onload=function(){"
+            "touch.setAttribute('sizes','180x180'); touch.href=S+'/icon-180.png';"
             "document.querySelectorAll('link[rel~=icon]').forEach(function(l){ l.remove(); });"
             "H.appendChild(mk('link',{rel:'icon',type:'image/png',sizes:'32x32',href:S+'/favicon-32.png'}));"
             "H.appendChild(mk('link',{rel:'icon',type:'image/png',sizes:'64x64',href:S+'/favicon-64.png'}));"
             "H.appendChild(mk('link',{rel:'icon',type:'image/png',sizes:'192x192',href:S+'/icon-192.png'}));"
-            "H.appendChild(mk('link',{rel:'apple-touch-icon',sizes:'180x180',href:S+'/icon-180.png'}));"
             "H.appendChild(mk('link',{rel:'manifest',href:S+'/manifest.webmanifest'}));"
+            "};"
+            "probe.src=S+'/icon-180.png';"
             f"H.appendChild(mk('meta',{{name:'theme-color',content:'{_THEME}'}}));"
             "H.appendChild(mk('meta',{name:'color-scheme',content:'light'}));"
             f"H.appendChild(mk('meta',{{name:'application-name',content:'{_APP_NAME}'}}));"

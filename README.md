@@ -91,7 +91,7 @@ calibration diagnostics.
 | 10. BTC cycle | `btc_cycle.py` | full BTC history + halving-cycle features (causal) + aligned cycle template + BTC→MSTR long-horizon structural scenario + macro overlay |
 | 11. prob calculator | `prob_models.py` | classical distributions (normal/binomial/poisson/geometric/uniform) parameterised from 2y MSTR data, each with E/Var/SD; "next-day expected price". App screen is split one-distribution-per-page: two inputs only (target price + horizon) → each distribution's answer + a probability-vs-time-axis curve; one shared 40k-path sim; "מתקדם" tab keeps the full family tables |
 | 11b. hybrid engine | `hybrid_engine.py` | **Hybrid Neural-Structural MSTR engine.** Values MSTR as the leveraged reflexive claim it is: `S_t = (BTC-per-share·S_t^BTC − Debt-per-share)·m_NAV`. Three layers — (1) a 3-state Gaussian regime classifier (bear/accumulation/expansion) with an empirical transition matrix, (2) a bivariate SDE: regime-switching **Merton jump-diffusion** for BTC × a bounded **Ornstein–Uhlenbeck** mNAV multiple, Cholesky-correlated, (3) a **reflexive ATM-accretion loop** (issuing above NAV grows sats-per-share). Scenario mode calibrates the BTC drift **drag-neutral** so the *median* terminal hits the assumed BTC price — killing the artificial −½σ² decay on long cyclical bull paths. Vectorised float32 + antithetic; `HybridResult.to_mc_result()` feeds the existing MC-screen UI. Tested in `test_hybrid_engine.py` (structural identity, drag-neutral convergence, reflexivity, antithetic variance reduction). Selectable on the app's Monte-Carlo screen (Mode 1 = hybrid, Mode 2 = pure statistical). |
-| 12. app | `mstr_app.py` | Streamlit console: snapshot · probability calculator · diagnosis · probabilistic forecast · Monte-Carlo (hybrid **or** statistical engine) · mathematical structures · BTC-cycle scenario · OOS evidence · risk/leverage. Presentation split out into `theme.py` (neon-aurora skin, `hero()` banners) + `charts.py` (candlestick, donut/pie, gauge, gradient-area, diverging bars, ranked hbars, bullet, ridgeline, PIT reliability, complex-plane, surface-heat, stem) — visual layer only, no logic |
+| 12. app | `mstr_app.py` | Streamlit console: snapshot · probability calculator · diagnosis · probabilistic forecast · Monte-Carlo (hybrid **or** statistical engine) · mathematical structures · BTC-cycle scenario · OOS evidence · risk/leverage. One module per screen in `screens/`; the interface (tokens, stylesheets, components, menu, Hebrew text) is in `ui/`, the charts in `charts.py`. Presentation only, no logic |
 
 ### Legacy CARN-X layers (kept)
 `diagnosis_layer.py` (statistical characterization), `combinatorial_gate.py`
@@ -167,7 +167,11 @@ data from Yahoo on demand.
 ## Project layout
 
 ```
-mstr_app.py            Streamlit entry point (11 screens)
+mstr_app.py            Streamlit entry point: loads the data, draws the frame, picks a screen
+screens/               one module per screen, each with render(state)
+ui/                    interface: tokens, stylesheets, components, menu, Hebrew text
+app_state.py           cached data and model access shared by the screens
+test_ui.py             interface checks (tokens, contrast, text direction, wording)
 carnx.py               CARN-X orchestrator — one method per layer L1–L8
 config.py              CarnxConfig — the single config threaded through everything
 
@@ -189,7 +193,7 @@ btc_cycle.py                 4-year halving-cycle -> MSTR structural scenario
 hybrid_engine.py             bivariate Merton-jump BTC × OU mNAV reflexivity engine
 math_structures.py           the "מבנים מתמטיים" screen (DMD, puzzle map, …)
 
-theme.py                     neon-aurora skin (global CSS) + hero() + Altair theme
+theme.py                     installs the stylesheets from ui/styles and the Altair theme
 charts.py                    16 themed Altair chart builders
 tv_chart.py                  lightweight-charts trading terminal (rendered in an iframe)
 

@@ -19,26 +19,33 @@ import altair as alt
 import numpy as np
 import pandas as pd
 
-# palette (kept in sync with theme.py) ------------------------------------------
-# deep-navy plate, one antique-gold accent; semantics preserved (up=green,
-# down=red, AMBER=the gold accent used across the screens)
-CYAN = "#4DE3F0"       # secondary data series (ice blue)
-VIOLET = "#B08CFF"     # muted indigo
-MAGENTA = "#FF6EC7"    # dusty rose
-LIME = "#9BE86B"       # restrained green (rare)
-AMBER = "#9B8CFF"      # metallic gilt — the accent
-RED = "#FF6B7A"        # persimmon — down / loss
-GREEN = "#3DDC97"      # viridian — up / gain
-INK_GRID = "rgba(200,200,255,0.08)"
-TEXT = "#F2F1FA"
-CATEGORICAL = [AMBER, CYAN, GREEN, MAGENTA, VIOLET, "#B9924A", "#6E7DA8", RED]
+from ui import tokens as T
+from ui.bidi import rtl
 
-# gold-anchored gradients for continuous encodings (replace Vega neon schemes)
-SEQ = ["#14122B", "#2C2A44", "#6A54E0", "#7A6A46", AMBER, "#C9BEFF"]
-DIV = [RED, "#3A3560", AMBER]
+# palette: ui/tokens.py is the single source. The names below are what the
+# screens and stress_test.py already use.
+CYAN = T.MSTR  # the main series (MSTR)
+AMBER = T.BTC  # Bitcoin, targets
+VIOLET = T.VIOLET
+MAGENTA = T.MAGENTA
+LIME = "#5E8F1F"
+RED = "#D9544B"  # fills; text uses T.DOWN
+GREEN = "#1E9E70"  # fills; text uses T.UP
+INK_GRID = "#D3DBE6"
+TEXT = T.INK
+MUTED = T.INK_3
+CATEGORICAL = T.CATEGORICAL
+SEQ = T.SEQUENTIAL
+DIV = T.DIVERGING
 
 _UP = GREEN
 _DOWN = RED
+
+
+def _rgba(hex_color: str, opacity: float) -> str:
+    h = hex_color.lstrip("#")
+    r, g, b = (int(h[i : i + 2], 16) for i in (0, 2, 4))
+    return f"rgba({r},{g},{b},{opacity})"
 
 
 def _axis(percent: bool = False, **kw):
@@ -48,20 +55,31 @@ def _axis(percent: bool = False, **kw):
     return alt.Axis(**kw) if kw else alt.Undefined
 
 
+def date_axis(**kw):
+    """Months as numbers: Vega has no Hebrew month names."""
+    return alt.Axis(format="%m/%y", labelAngle=0, **kw)
+
+
 def _legend(percent: bool = False, **kw):
     if percent:
         kw["format"] = "%"
+    kw.setdefault("orient", "bottom")
+    kw.setdefault("gradientLength", 160)
+    kw.setdefault("gradientThickness", 8)
     return alt.Legend(**kw)
 
 
-def _grad(c_top: str, c_bot: str, opa_top: float = 0.55, opa_bot: float = 0.02):
+def _grad(c_top: str, c_bot: str, opa_top: float = 0.28, opa_bot: float = 0.03):
     return alt.Gradient(
         gradient="linear",
         x1=1,
         x2=1,
         y1=1,
         y2=0,
-        stops=[alt.GradientStop(color=c_bot, offset=0), alt.GradientStop(color=c_top, offset=1)],
+        stops=[
+            alt.GradientStop(color=_rgba(c_bot, opa_bot), offset=0),
+            alt.GradientStop(color=_rgba(c_top, opa_top), offset=1),
+        ],
     )
 
 
@@ -100,7 +118,7 @@ def candlestick(
 
     base = alt.Chart(d)
     wick = base.mark_rule().encode(
-        x=x, y=alt.Y(f"{l}:Q", scale=yscale, title=y_title), y2=f"{h}:Q", color=color
+        x=x, y=alt.Y(f"{l}:Q", scale=yscale, title=rtl(y_title)), y2=f"{h}:Q", color=color
     )
     body = base.mark_bar(size=5).encode(
         x=x,
@@ -115,14 +133,14 @@ def candlestick(
             alt.Tooltip(f"{c}:Q", title="סגירה", format=",.2f"),
         ],
     )
-    price = (wick + body).properties(height=height, title=title)
+    price = (wick + body).properties(height=height, title=rtl(title))
 
     if volume and volume in d.columns:
         vol = (
             alt.Chart(d)
             .mark_bar(opacity=0.5)
             .encode(
-                x=x, y=alt.Y(f"{volume}:Q", title="מחזור", axis=alt.Axis(labels=False)), color=color
+                x=x, y=alt.Y(f"{volume}:Q", title=rtl("מחזור"), axis=alt.Axis(labels=False)), color=color
             )
             .properties(height=max(70, height // 5))
         )
@@ -161,7 +179,7 @@ def donut(
             innerRadius=0 if as_pie else inner,
             outerRadius=105,
             cornerRadius=3,
-            stroke="#080C17",
+            stroke=T.SURFACE,
             strokeWidth=2,
         )
         .encode(
@@ -174,7 +192,7 @@ def donut(
             order=alt.Order("value:Q", sort="descending"),
             tooltip=[alt.Tooltip("label:N", title=""), alt.Tooltip("value:Q", format=",.1f")],
         )
-        .properties(height=height, title=title)
+        .properties(height=height, title=rtl(title))
     )
     if center and not as_pie:
         txt = (
@@ -213,7 +231,7 @@ def gauge(
 
     zdf = pd.DataFrame([{"t1": _t(z0), "t2": _t(z1), "c": col} for z0, z1, col in zones if z1 > z0])
     if zdf.empty:
-        zdf = pd.DataFrame([{"t1": start, "t2": start + span, "c": "#2A3550"}])
+        zdf = pd.DataFrame([{"t1": start, "t2": start + span, "c": T.SUNK}])
     track = (
         alt.Chart(zdf)
         .mark_arc(innerRadius=58, outerRadius=88)
@@ -235,7 +253,7 @@ def gauge(
         .mark_text(fontSize=26, fontWeight="bold", color=TEXT, dy=6)
         .encode(text="t:N")
     )
-    return (track + val + txt).properties(height=height, title=title)
+    return (track + val + txt).properties(height=height, title=rtl(title))
 
 
 # --------------------------------------------------------------------------- #
@@ -260,8 +278,8 @@ def area_gradient(
         }
     )
     xtype = "T" if dt else "Q"
-    enc_y = alt.Y("y:Q", title=y_title, axis=_axis(percent))
-    line_c = color if not signed else MAGENTA
+    enc_y = alt.Y("y:Q", title=rtl(y_title), axis=_axis(percent))
+    line_c = color
     return (
         alt.Chart(d)
         .mark_area(
@@ -270,11 +288,18 @@ def area_gradient(
             interpolate="monotone",
         )
         .encode(
-            x=alt.X(f"x:{xtype}", title=x_title),
+            x=alt.X(
+                f"x:{xtype}",
+                title=rtl(x_title) if x_title else None,
+                axis=date_axis() if xtype == "T" else alt.Undefined,
+            ),
             y=enc_y,
-            tooltip=[alt.Tooltip(f"x:{xtype}", title=""), alt.Tooltip("y:Q", format=".3f")],
+            tooltip=[
+                alt.Tooltip(f"x:{xtype}", title="תאריך" if dt else rtl(x_title or "ערך")),
+                alt.Tooltip("y:Q", title=rtl(y_title or "ערך"), format=".1%" if percent else ".3f"),
+            ],
         )
-        .properties(height=height, title=title)
+        .properties(height=height, title=rtl(title))
     )
 
 
@@ -298,14 +323,21 @@ def diverging_bars(
         alt.Chart(d)
         .mark_bar()
         .encode(
-            x=alt.X(f"x:{xtype}", title=x_title),
+            x=alt.X(
+                f"x:{xtype}",
+                title=rtl(x_title) if x_title else None,
+                axis=date_axis() if xtype == "T" else alt.Undefined,
+            ),
             y=alt.Y("y:Q", title=None, axis=_axis(percent)),
             color=alt.Color(
                 "dir:N", scale=alt.Scale(domain=["up", "down"], range=[_UP, _DOWN]), legend=None
             ),
-            tooltip=[alt.Tooltip("y:Q", format=".2%" if percent else ".3f")],
+            tooltip=[
+                alt.Tooltip(f"x:{xtype}", title="תאריך" if xtype == "T" else "יום"),
+                alt.Tooltip("y:Q", title="שינוי", format="+.2%" if percent else "+.3f"),
+            ],
         )
-        .properties(height=height, title=title)
+        .properties(height=height, title=rtl(title))
     )
 
 
@@ -320,22 +352,21 @@ def hbar_ranked(
     title: str = "",
     height: int = 300,
     percent: bool = False,
-    color: str = VIOLET,
+    color: str = CYAN,
     descending: bool = True,
 ) -> alt.Chart:
     return (
         alt.Chart(df)
-        .mark_bar(cornerRadiusEnd=5, color=color)
+        .mark_bar(cornerRadiusEnd=4, color=color, height={"band": 0.55})
         .encode(
             x=alt.X(f"{val}:Q", title=None, axis=_axis(percent)),
             y=alt.Y(f"{cat}:N", sort="-x" if descending else "x", title=None),
-            color=alt.Color(f"{val}:Q", scale=alt.Scale(range=SEQ), legend=None),
             tooltip=[
-                alt.Tooltip(f"{cat}:N", title=""),
-                alt.Tooltip(f"{val}:Q", format=".1%" if percent else ".3f"),
+                alt.Tooltip(f"{cat}:N", title=rtl(cat)),
+                alt.Tooltip(f"{val}:Q", title="ערך", format=".1%" if percent else ".3f"),
             ],
         )
-        .properties(height=height, title=title)
+        .properties(height=height, title=rtl(title))
     )
 
 
@@ -370,10 +401,10 @@ def bullet(
             ]
         )
         if bands
-        else pd.DataFrame({"s": [dlo], "e": [dhi], "c": ["#1B2740"]})
+        else pd.DataFrame({"s": [dlo], "e": [dhi], "c": [T.SUNK]})
     )
     if bnd.empty:
-        bnd = pd.DataFrame({"s": [dlo], "e": [dhi], "c": ["#1B2740"]})
+        bnd = pd.DataFrame({"s": [dlo], "e": [dhi], "c": [T.SUNK]})
     band = (
         alt.Chart(bnd)
         .mark_bar(height=26)
@@ -394,7 +425,7 @@ def bullet(
         .mark_tick(thickness=3, size=34, color=TEXT)
         .encode(x=alt.X("v:Q", scale=sc))
     )
-    return (band + meas + tgt).properties(height=height, title=title)
+    return (band + meas + tgt).properties(height=height, title=rtl(title))
 
 
 # --------------------------------------------------------------------------- #
@@ -416,11 +447,14 @@ def reliability_bars(
     )
     bars = (
         alt.Chart(d)
-        .mark_bar(cornerRadiusEnd=4)
+        .mark_bar(cornerRadiusEnd=4, color=CYAN)
         .encode(
-            x=alt.X("bin:N", title="PIT"),
-            y=alt.Y("freq:Q", title="שכיחות", axis=alt.Axis(format="%")),
-            color=alt.Color("freq:Q", scale=alt.Scale(range=SEQ), legend=None),
+            x=alt.X("bin:N", title="PIT", axis=alt.Axis(labelAngle=0)),
+            y=alt.Y("freq:Q", title=rtl("שכיחות"), axis=alt.Axis(format="%")),
+            tooltip=[
+                alt.Tooltip("bin:N", title="PIT"),
+                alt.Tooltip("freq:Q", title="שכיחות", format=".1%"),
+            ],
         )
     )
     ref = (
@@ -428,7 +462,7 @@ def reliability_bars(
         .mark_rule(color=AMBER, strokeDash=[4, 4], strokeWidth=2)
         .encode(y="y:Q")
     )
-    return (bars + ref).properties(height=height, title=title)
+    return (bars + ref).properties(height=height, title=rtl(title))
 
 
 # --------------------------------------------------------------------------- #
@@ -459,7 +493,7 @@ def ridgeline(
             line={"strokeWidth": 1.5},
         )
         .encode(
-            x=alt.X("x:Q", title=x_title, axis=_axis(percent)),
+            x=alt.X("x:Q", title=rtl(x_title) if x_title else None, axis=_axis(percent)),
             y=alt.Y("y:Q", title=None, axis=None, scale=alt.Scale(range=[height, -6])),
             color=alt.Color("grp:N", scale=alt.Scale(range=CATEGORICAL), legend=None),
             row=alt.Row(
@@ -468,7 +502,7 @@ def ridgeline(
                 header=alt.Header(labelColor=TEXT, labelAngle=0, labelAlign="right"),
             ),
         )
-        .properties(height=height, title=title, bounds="flush")
+        .properties(height=height, title=rtl(title), bounds="flush")
     )
 
 
@@ -497,7 +531,7 @@ def heatmap(
             ),
             tooltip=[x, y, alt.Tooltip(f"{val}:Q", format=".1%" if percent else ".3f")],
         )
-        .properties(height=height, title=title)
+        .properties(height=height, title=rtl(title))
     )
 
 
@@ -522,7 +556,7 @@ def fan(
     for lo, hi, opa in bands:
         layers.append(
             base.mark_area(opacity=opa, color=CYAN).encode(
-                y=alt.Y(f"{lo}:Q", scale=yscale, title=y_title), y2=f"{hi}:Q"
+                y=alt.Y(f"{lo}:Q", scale=yscale, title=rtl(y_title)), y2=f"{hi}:Q"
             )
         )
     layers.append(
@@ -544,7 +578,7 @@ def fan(
                 ),
             )
         )
-    return alt.layer(*layers).resolve_scale(y="shared").properties(height=height, title=title)
+    return alt.layer(*layers).resolve_scale(y="shared").properties(height=height, title=rtl(title))
 
 
 # --------------------------------------------------------------------------- #
@@ -614,7 +648,7 @@ def complex_plane(
             + ([alt.Tooltip(f"{size}:Q", format=".3f")] if size in df else []),
         )
     )
-    return alt.layer(ring, axes, pts).properties(height=height, title=title)
+    return alt.layer(ring, axes, pts).properties(height=height, title=rtl(title))
 
 
 def surface_heat(
@@ -634,8 +668,8 @@ def surface_heat(
         alt.Chart(df)
         .mark_rect()
         .encode(
-            x=alt.X(f"{x}:Q", bin=alt.Bin(maxbins=120), title=x_title or None),
-            y=alt.Y(f"{y}:Q", bin=alt.Bin(maxbins=60), title=y_title or None),
+            x=alt.X(f"{x}:Q", bin=alt.Bin(maxbins=120), title=rtl(x_title) or None),
+            y=alt.Y(f"{y}:Q", bin=alt.Bin(maxbins=60), title=rtl(y_title) or None),
             color=alt.Color(f"{val}:Q", scale=alt.Scale(range=DIV if scheme in ("redblue","blueorange","diverging") else SEQ), legend=_legend(title=None)),
             tooltip=[
                 alt.Tooltip(f"{x}:Q", format=".3f"),
@@ -643,7 +677,7 @@ def surface_heat(
                 alt.Tooltip(f"{val}:Q", format=".4f"),
             ],
         )
-        .properties(height=height, title=title)
+        .properties(height=height, title=rtl(title))
     )
 
 
@@ -661,13 +695,13 @@ def stem(
 ) -> alt.LayerChart:
     """Lollipop / stem plot -- Pascal-row weights, terminal distributions, mode amplitudes."""
     base = alt.Chart(df).encode(
-        x=alt.X(f"{x}:Q", title=x_title or None),
-        y=alt.Y(f"{y}:Q", title=y_title or None, axis=_axis(percent)),
+        x=alt.X(f"{x}:Q", title=rtl(x_title) or None),
+        y=alt.Y(f"{y}:Q", title=rtl(y_title) or None, axis=_axis(percent)),
     )
     return alt.layer(
         base.mark_rule(color=color, strokeWidth=1.5, opacity=0.5),
         base.mark_circle(color=color, size=55),
-    ).properties(height=height, title=title)
+    ).properties(height=height, title=rtl(title))
 
 
 def line_with_levels(
@@ -682,10 +716,10 @@ def line_with_levels(
     d = pd.DataFrame({"date": pd.to_datetime(s.index), "price": np.asarray(s, float)})
     line = (
         alt.Chart(d)
-        .mark_line(color=TEXT, strokeWidth=2)
+        .mark_line(color=CYAN, strokeWidth=2)
         .encode(
-            x=alt.X("date:T", title=None),
-            y=alt.Y("price:Q", scale=alt.Scale(zero=False, nice=False), title=y_title),
+            x=alt.X("date:T", title=None, axis=date_axis()),
+            y=alt.Y("price:Q", scale=alt.Scale(zero=False, nice=False), title=rtl(y_title)),
         )
     )
     ldf = pd.DataFrame({"y": list(levels.values()), "label": [str(k) for k in levels]})
@@ -696,14 +730,127 @@ def line_with_levels(
             y="y:Q",
             color=alt.Color(
                 "label:N",
-                scale=alt.Scale(range=SEQ),
-                legend=alt.Legend(orient="right", title="רמה"),
+                scale=alt.Scale(range=[MUTED]),
+                legend=None,
             ),
         )
     )
     text = (
         alt.Chart(ldf)
-        .mark_text(align="left", dx=4, color=TEXT, fontSize=10)
-        .encode(y="y:Q", text=alt.Text("y:Q", format="$,.0f"), x=alt.value(4))
+        .transform_calculate(t="datum.label + '  ·  $' + format(datum.y, ',.0f')")
+        .mark_text(align="left", baseline="bottom", dx=4, dy=-2, color=MUTED, fontSize=11)
+        .encode(y="y:Q", text="t:N", x=alt.value(0))
     )
-    return alt.layer(line, rules, text).properties(height=height, title=title)
+    return alt.layer(line, rules, text).properties(height=height, title=rtl(title))
+
+
+# --------------------------------------------------------------------------- #
+# 14. lines  (several named series on one axis, colour fixed per entity)
+# --------------------------------------------------------------------------- #
+def lines(
+    df: pd.DataFrame,
+    *,
+    x: str,
+    y: str,
+    series: str,
+    colors: Mapping[str, str],
+    height: int = 280,
+    x_title: str = "",
+    y_title: str = "",
+    percent_x: bool = False,
+    fmt: str = ".2f",
+    log_y: bool = False,
+) -> alt.LayerChart:
+    """Lines with a hover point. ``colors`` maps every series name to its colour,
+    so a series keeps its colour whichever others are on screen."""
+    dt = pd.api.types.is_datetime64_any_dtype(df[x])
+    xt = "T" if dt else "Q"
+    present = set(df[series])
+    colors = {rtl(n): c for n, c in colors.items() if n in present}
+    df = df.assign(**{series: df[series].map(rtl)})
+    names = list(colors)
+    enc_x = alt.X(
+        f"{x}:{xt}",
+        title=rtl(x_title) if x_title else None,
+        axis=date_axis() if dt else _axis(percent_x),
+    )
+    base = alt.Chart(df).encode(
+        x=enc_x,
+        y=alt.Y(
+            f"{y}:Q",
+            title=rtl(y_title) if y_title else None,
+            scale=alt.Scale(type="log" if log_y else "linear", zero=False),
+        ),
+        color=alt.Color(
+            f"{series}:N",
+            scale=alt.Scale(domain=names, range=[colors[n] for n in names]),
+            legend=alt.Legend(orient="top", title=None, columns=min(len(names), 3)),
+        ),
+    )
+    point = base.mark_circle(size=70).encode(
+        opacity=alt.condition(hover(x), alt.value(1), alt.value(0)),
+        tooltip=[
+            alt.Tooltip(f"{series}:N", title="סדרה"),
+            alt.Tooltip(
+                f"{x}:{xt}",
+                title="תאריך" if dt else rtl(x_title or "ערך"),
+                **({} if dt else {"format": ".1%" if percent_x else ",.2f"}),
+            ),
+            alt.Tooltip(f"{y}:Q", title=rtl(y_title or "ערך"), format=fmt),
+        ],
+    )
+    return alt.layer(base.mark_line(strokeWidth=2), point.add_params(hover(x))).properties(
+        height=height
+    )
+
+
+def hover(field: str):
+    return alt.selection_point(
+        name=f"hover_{field}", fields=[field], nearest=True, on="pointermove", empty=False
+    )
+
+
+def altair_theme() -> dict:
+    """Light, recessive axes; no automatic tooltips.
+
+    ``mark.tooltip: None`` matters: Streamlit's own chart theme turns on a
+    tooltip that prints every raw encoding field ("s 0.5, e 0.8, c #9B8CFF")
+    for marks that never asked for one.
+    """
+    return {
+        "config": {
+            "background": "transparent",
+            "font": T.FONT,
+            "padding": {"left": 2, "right": 8, "top": 6, "bottom": 2},
+            "view": {"stroke": "transparent", "continuousHeight": 280},
+            "mark": {"tooltip": None},
+            "title": {"color": T.INK, "fontSize": 14, "fontWeight": 600, "anchor": "middle"},
+            "axis": {
+                "domain": False,
+                "ticks": False,
+                "gridColor": "#E9EDF3",
+                "labelColor": T.INK_3,
+                "titleColor": T.INK_3,
+                "labelFontSize": 12,
+                "titleFontSize": 12,
+                "titleFontWeight": 400,
+                "labelPadding": 6,
+                "titlePadding": 8,
+                "tickCount": 5,
+            },
+            "axisX": {
+                "grid": False,
+                "labelOverlap": "greedy",
+                "labelSeparation": 14,
+                "labelFlush": True,
+            },
+            "legend": {
+                "labelColor": T.INK_2,
+                "titleColor": T.INK_3,
+                "labelFontSize": 13,
+                "symbolType": "circle",
+                "symbolSize": 90,
+            },
+            "range": {"category": CATEGORICAL, "heatmap": SEQ, "ramp": SEQ, "diverging": DIV},
+        }
+    }

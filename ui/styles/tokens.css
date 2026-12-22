@@ -1,0 +1,28 @@
+/* Design tokens. Values mirror ui/tokens.py (checked by test_ui.py). */
+:root {
+  --ground: #F6F8FB;
+  --surface: #FFFFFF;
+  --sunk: #EEF2F8;
+  --line: #DFE5EE;
+
+  --ink: #101828;
+  --ink-2: #3D4A5F;
+  --ink-3: #5B677A;
+
+  --accent: #2A5BD7;
+  --accent-deep: #1E47A8;
+  --accent-wash: #EAF0FD;
+
+  --up: #0A7A52;
+  --down: #C2352D;
+  --warn: #9A5B00;
+  --good-wash: #DDF1E8;
+  --warn-wash: #FBEBCF;
+  --bad-wash: #F9DEDB;
+
+  --radius: 14px;
+  --radius-s: 9px;
+  --gap: 1rem;
+  --font: Heebo, system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+  --bar-h: 3.5rem;
+}

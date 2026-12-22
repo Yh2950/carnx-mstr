@@ -19,11 +19,15 @@ networkx
 
 # app + data
 # pinned exactly: verified end-to-end (Playwright, real browser) against this
-# exact version -- scroll_boot's nav wheel and the RTL shim both depend on
+# exact version -- the small scripts in scroll_boot and theme depend on
 # st.html(unsafe_allow_javascript=True) actually executing its <script>, which
 # is undocumented/version-sensitive behaviour. An unpinned `>=` let Cloud
 # silently resolve a different release that could change it without warning.
 streamlit==1.60.0
+# Streamlit 1.60 answers image requests with a 500 error on newer Starlette
+# releases (its gzip step sends the body before the headers), which is what made
+# the logo and the icons disappear. 1.6.0 was checked and serves them.
+starlette>=0.40,<1.7
 altair
 yfinance
 pyarrow
