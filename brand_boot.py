@@ -38,7 +38,8 @@ paths instead of megabyte-scale inlined images.
 
 The manifest opens the app at ``/?embed=true``, Streamlit's own embed view: the
 app alone, without the host's profile picture and badge around it. An icon keeps
-the address it was added with, so one added earlier has to be added again.
+the address it was added with, so one added earlier is moved to that view when it
+opens, if the host lets the app do that.
 
 Nothing here touches the model, the screens, or any widget behaviour.
 """
@@ -103,6 +104,17 @@ def render() -> None:
             "T.importNode(mk('link',{rel:'apple-touch-icon',sizes:'180x180',href:at('icon-180.png')})),"
             f"T.importNode(mk('meta',{{name:'apple-mobile-web-app-title',content:'{_APP_NAME}'}}))"
             ");"
+            # An icon added before the manifest was right opens the plain address.
+            # Move it on to the embed view, once: only from an icon, only on
+            # Community Cloud, and never again in the same window.
+            "var W=window.top, U=new URL(W.location.href);"
+            "if(/\\.streamlit\\.app$/.test(U.hostname) && U.searchParams.get('embed')!=='true'"
+            " && (W.navigator.standalone===true || W.matchMedia('(display-mode: standalone)').matches)"
+            " && !W.sessionStorage.getItem('cx-embed')){"
+            "W.sessionStorage.setItem('cx-embed','1');"
+            "U.searchParams.set('embed','true');"
+            "W.location.replace(U.href);"
+            "}"
             "}"
             "}catch(e){}"
             "}catch(e){}"
