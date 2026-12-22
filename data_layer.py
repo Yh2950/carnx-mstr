@@ -552,7 +552,7 @@ def market_status(ticker: str = "MSTR", now: pd.Timestamp | None = None) -> str:
     now = now or _now_ny()
     if now.weekday() >= 5:
         return "closed"
-    if np.datetime64(now.date(), "D") in _MKT_HOLIDAYS:
+    if now.date() in _MKT_HOLIDAYS:
         return "holiday"
     mins = now.hour * 60 + now.minute
     if 570 <= mins < 960:  # 09:30 - 16:00 ET

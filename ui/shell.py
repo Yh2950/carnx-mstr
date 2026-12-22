@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import logging
+import math
 import time
 from datetime import datetime
 
@@ -9,6 +11,8 @@ import streamlit as st
 
 from ui import components as ui
 from ui import scene
+
+_LOG = logging.getLogger(__name__)
 
 # name used for routing -> menu label. The order is the menu order; the group
 # titles above items 1, 4, 7 and 10 are drawn by styles/shell.css.
@@ -99,13 +103,58 @@ def data_status(state, *, rows: int, model_time: float) -> None:
         ui.note(f"{rows:,} ימי מסחר בנתונים. {trained}".strip())
 
 
-_MARKET = {
-    "regular": "השוק פתוח",
-    "pre": "לפני הפתיחה",
-    "post": "אחרי הסגירה",
+# market state -> (label, class of the dot). Always a pair.
+_MARKET: dict[str, tuple[str, str]] = {
+    "regular": ("השוק פתוח", "open"),
+    "pre": ("לפני הפתיחה", "ext"),
+    "post": ("אחרי הסגירה", "ext"),
     "closed": ("השוק סגור", ""),
     "holiday": ("חג, השוק סגור", ""),
 }
+
+
+def _number(value) -> float | None:
+    """A finite number, or None for anything a price feed may send instead."""
+    try:
+        out = float(value)
+    except (TypeError, ValueError):
+        return None
+    return out if math.isfinite(out) else None
+
+
+def strip_html(quotes: dict, as_of: str, *, live: bool, now: float) -> str:
+    """The price strip for these quotes. Any field of a quote may be missing."""
+    cells = []
+    for ticker, name in (("MSTR", "MSTR"), ("BTC-USD", "Bitcoin")):
+        q = quotes.get(ticker)
+        price, chg = _number(getattr(q, "price", None)), _number(getattr(q, "change_pct", None))
+        ext = _number(getattr(q, "extended_price", None))
+        if ext and q.market_state in ("pre", "post"):
+            price, chg = ext, _number(q.extended_change_pct)
+        if not price:
+            continue
+        move = (
+            f'<span class="{"up" if chg >= 0 else "down"}">{ui.text(f"{chg:+.2f}%")}</span>'
+            if chg is not None
+            else ""
+        )
+        cells.append(
+            f'<span class="q">{ui.text(name)} <b>{ui.text(f"${price:,.2f}")}</b>{move}</span>'
+        )
+    if not cells:
+        text = f"מחיר חי לא זמין כרגע. המסכים מציגים את סגירת {as_of}."
+        return f'<div class="cx-strip"><span class="s">{ui.text(text)}</span></div>'
+    main = quotes.get("MSTR") or next(q for q in quotes.values() if q)
+    label, dot = _MARKET.get(main.market_state, ("", ""))
+    state = f'<span class="s"><i class="dot {dot}"></i>{ui.text(label)}</span>' if label else ""
+    if live:
+        age = max(0, int(now - (_number(main.epoch) or now)))
+        when = f"עודכן לפני {age} שנ', המודל עובד על סגירת {as_of}"
+    else:
+        when = f"המחיר החי כבוי, המודל עובד על סגירת {as_of}"
+    return (
+        f'<div class="cx-strip">{"".join(cells)}{state}<span class="s">{ui.text(when)}</span></div>'
+    )
 
 
 def price_strip(get_quotes, as_of: str) -> None:
@@ -114,41 +163,13 @@ def price_strip(get_quotes, as_of: str) -> None:
     @st.fragment(run_every=st.session_state.get("sync_every"))
     def _strip():
         live = st.session_state.get("sync_on", True)
+        now = time.time()
+        # the strip is an extra: whatever goes wrong here, the page below still opens
         try:
-            quotes = get_quotes(int(time.time() // 12) if live else 0)
-        except Exception:  # noqa: BLE001 -- a live-data hiccup must never break the page
-            quotes = {}
-        cells = []
-        for ticker, name in (("MSTR", "MSTR"), ("BTC-USD", "Bitcoin")):
-            q = quotes.get(ticker)
-            if not q or q.price is None:
-                continue
-            ext = q.market_state in ("pre", "post") and q.extended_price is not None
-            price = q.extended_price if ext else q.price
-            chg = q.extended_change_pct if ext else q.change_pct
-            move = (
-                f'<span class="{"up" if chg >= 0 else "down"}">{ui.text(f"{chg:+.2f}%")}</span>'
-                if chg is not None
-                else ""
-            )
-            cells.append(
-                f'<span class="q">{ui.text(name)} <b>{ui.text(f"${price:,.2f}")}</b>{move}</span>'
-            )
-        if not cells:
-            st.html(
-                '<div class="cx-strip"><span class="s">'
-                f"{ui.text(f'מחיר חי לא זמין כרגע. המסכים מציגים את סגירת {as_of}.')}</span></div>"
-            )
-            return
-        main = quotes.get("MSTR") or next(iter(quotes.values()))
-        label, cls = _MARKET.get(main.market_state, ("", ""))
-        state = f'<span class="s"><i class="dot {cls}"></i>{ui.text(label)}</span>' if label else ""
-        age = max(0, int(time.time() - main.epoch))
-        when = f"עודכן לפני {age} שנ', המודל עובד על סגירת {as_of}"
-        if not live:
-            when = f"המחיר החי כבוי, המודל עובד על סגירת {as_of}"
-        st.html(
-            f'<div class="cx-strip">{"".join(cells)}{state}<span class="s">{ui.text(when)}</span></div>'
-        )
+            body = strip_html(get_quotes(int(now // 12) if live else 0), as_of, live=live, now=now)
+        except Exception:  # noqa: BLE001
+            _LOG.exception("price strip")
+            body = strip_html({}, as_of, live=live, now=now)
+        st.html(body)
 
     _strip()

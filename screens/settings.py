@@ -34,8 +34,8 @@ def render(app: AppState) -> None:
                 fresh = panel_freshness(get_panel())
                 lag = fresh["sessions_behind"]
                 state = "הנתונים עדכניים" if fresh["is_current"] else f"חסרים {lag} ימי מסחר"
-                ui.callout(
-                    f"הרענון הסתיים. הסגירה האחרונה: {fresh['panel_last_date']}. {state}.", "good"
+                st.session_state["cx_refresh_note"] = (
+                    f"הרענון הסתיים. הסגירה האחרונה: {fresh['panel_last_date']}. {state}."
                 )
                 st.rerun()
             except Exception as e:  # noqa: BLE001
@@ -44,6 +44,9 @@ def render(app: AppState) -> None:
                     f"השמורים. `{type(e).__name__}: {e}`",
                     "bad",
                 )
+
+        if done := st.session_state.pop("cx_refresh_note", None):
+            ui.callout(done, "good")
 
         nav_file = st.file_uploader("קובץ NAV Premium (CSV)", type="csv")
         if nav_file is not None:

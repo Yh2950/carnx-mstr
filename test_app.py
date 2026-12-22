@@ -376,6 +376,14 @@ def _():
     print(f"    {tail[0] if tail else 'ok'}")
 
 
+@step("8d. fresh data and live quotes (test_live.py)")
+def _():
+    r = subprocess.run([sys.executable, "test_live.py"], capture_output=True, text=True)
+    tail = (r.stdout or r.stderr).strip().splitlines()[-1:]
+    assert r.returncode == 0, f"interface checks failed:\n{r.stdout[-2000:]}{r.stderr[-500:]}"
+    print(f"    {tail[0] if tail else 'ok'}")
+
+
 @step("8b. mathematical-structures verification (test_math_structures.py)")
 def _():
     r = subprocess.run([sys.executable, "test_math_structures.py"], capture_output=True, text=True)
