@@ -72,3 +72,4 @@ shell.data_status(state, rows=len(_data.index), model_time=model_mtime())
 shell.price_strip(get_live_quotes, day(state.as_of))
 
 ROUTES[section](state)
+shell.finale()

@@ -8,6 +8,7 @@ from datetime import datetime
 import streamlit as st
 
 from ui import components as ui
+from ui import scene
 
 # name used for routing -> menu label. The order is the menu order; the group
 # titles above items 1, 4, 7 and 10 are drawn by styles/shell.css.
@@ -52,7 +53,13 @@ def menu(default: str = "סקירה") -> str:
     ss["cx_section"] = picked or default
     # the same mark in the top bar, for when the menu is closed (always, on a phone)
     st.html(f'<div class="cx-topbar">{_BRAND}</div>')
+    st.html(f"<style>{scene.sky(ss['cx_section'])}</style>")
     return ss["cx_section"]
+
+
+def finale() -> None:
+    """The artwork that closes every screen."""
+    st.html(f'<div class="cx-page cx-foot">{scene.finale(st.session_state["cx_section"])}</div>')
 
 
 def data_status(state, *, rows: int, model_time: float) -> None:

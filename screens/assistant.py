@@ -26,7 +26,6 @@ def _bubble(role: str, body: str) -> str:
 
 
 def render(app: AppState) -> None:
-    st.html('<span class="cx-coin" role="img" aria-label="CARN"></span>')
     ui.page_header("העוזר CARN", "כמה כסף שמת, ובאיזה שער? CARN מריץ את המודל על הפוזיציה שלך.")
     ss = st.session_state
     ss.setdefault("cx_agent_chat", [{"role": "assistant", "content": agent.greeting()}])

@@ -6,21 +6,21 @@
 
 from __future__ import annotations
 
-GROUND = "#F6F8FB"
+GROUND = "#CFEBFD"
 SURFACE = "#FFFFFF"
-SUNK = "#EEF2F8"
-LINE = "#DFE5EE"
+SUNK = "#E6F2FC"
+LINE = "#C5DDF1"
 
-INK = "#101828"  # headings, values
-INK_2 = "#3D4A5F"  # body text
-INK_3 = "#5B677A"  # labels, notes (still > 5:1 on white)
+INK = "#0B2A55"  # headings, values
+INK_2 = "#284468"  # body text
+INK_3 = "#48607F"  # labels, notes (still > 5:1 on white)
 
-ACCENT = "#2A5BD7"
-ACCENT_DEEP = "#1E47A8"
-ACCENT_WASH = "#EAF0FD"
+ACCENT = "#1F62F2"
+ACCENT_DEEP = "#1546B8"
+ACCENT_WASH = "#E3EEFF"
 
-UP = "#0A7A52"
-DOWN = "#C2352D"
+UP = "#076B47"
+DOWN = "#B32A23"
 WARN = "#9A5B00"
 
 # data series -- colour follows the entity, on every screen

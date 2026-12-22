@@ -103,7 +103,8 @@ def render(app: AppState) -> None:
                     text=True,
                     cwd=_ROOT,
                 )
-            body = (out.stdout or "") + ("\n" + out.stderr if out.stderr else "")
             ok = out.returncode == 0
+            # download warnings go to stderr; they matter only when a check failed
+            body = (out.stdout or "") + ("" if ok else "\n" + (out.stderr or ""))
             ui.callout("כל הבדיקות עברו." if ok else "חלק מהבדיקות נכשלו.", "good" if ok else "bad")
             st.code(body[-4000:])

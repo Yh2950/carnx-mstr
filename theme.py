@@ -6,6 +6,7 @@ The interface lives in ``ui/``:
     ui/styles/*.css    one stylesheet per concern
     ui/components.py   figures, bars, tables, messages, cards
     ui/shell.py        brand, menu, data status, price strip
+    ui/scene.py        the artwork: music, mathematics, growth rates
     ui/embed.py        logo and font, carried inside the stylesheet
     ui/bidi.py         Hebrew text that keeps numbers and formulas in order
 
@@ -19,16 +20,17 @@ from pathlib import Path
 
 import streamlit as st
 
+from ui import scene
 from ui.embed import font_faces, pictures
 
 _STYLES = Path(__file__).parent / "ui" / "styles"
-_ORDER = ("tokens", "base", "shell", "components", "controls", "agent")
+_ORDER = ("tokens", "base", "shell", "components", "controls", "agent", "sky")
 
 
 @lru_cache(maxsize=1)
 def stylesheet() -> str:
     sheets = "\n".join((_STYLES / f"{n}.css").read_text(encoding="utf-8") for n in _ORDER)
-    return font_faces() + pictures() + sheets
+    return font_faces() + pictures() + scene.stylesheet() + sheets
 
 
 # react-aria picks a slider's direction from navigator.language; pin it, so

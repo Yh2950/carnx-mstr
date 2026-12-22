@@ -15,6 +15,7 @@ from dataclasses import dataclass
 
 import streamlit as st
 
+from ui import scene
 from ui.bidi import bidi
 
 _SIGNED = re.compile(r"^\s*([+\-−])\s*\$?\d")
@@ -36,8 +37,21 @@ def _emit(markup: str) -> None:
 # headings and prose
 # --------------------------------------------------------------------------- #
 def page_header(title: str, subtitle: str = "") -> None:
+    """Title of a screen, under the artwork that belongs to it."""
     sub = f'<p class="cx-page-sub">{text(subtitle)}</p>' if subtitle else ""
-    _emit(f'<header class="cx-page"><h1>{text(title)}</h1>{sub}</header>')
+    art = scene.banner(st.session_state.get("cx_section", ""))
+    _emit(f'<header class="cx-page">{art}<h1>{text(title)}</h1>{sub}</header>')
+
+
+def hero(title: str, subtitle: str, figure: Kpi, closes: Sequence[float], caption: str) -> None:
+    """The overview's opening: one large figure beside its own melody."""
+    _emit(
+        '<header class="cx-page cx-hero-now"><div class="t">'
+        f'<h1>{text(title)}</h1><p class="cx-page-sub">{text(subtitle)}</p>'
+        f'<div class="cx-big">{figure.html()}</div></div>'
+        f"<figure>{scene.melody(closes, label=html.escape(caption, quote=True))}"
+        f"<figcaption>{text(caption)}</figcaption></figure></header>"
+    )
 
 
 def heading(title: str, note: str = "") -> None:

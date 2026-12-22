@@ -15,26 +15,30 @@ from ui.translate import he
 
 def render(app: AppState) -> None:
     close, rets, panel = app.close, app.rets, app.panel
-    ui.page_header("סקירה", f"MSTR מול ביטקוין, לפי סגירת {day(app.as_of)}.")
-
     win = rets.dropna()
     ann_vol = win.tail(20).std() * np.sqrt(252)
     dd = float(close.iloc[-1] / close.cummax().iloc[-1] - 1)
     r20 = np.expm1(rets.tail(20).sum())
     r60 = np.expm1(rets.tail(60).sum())
 
+    ui.hero(
+        "סקירה",
+        f"MSTR מול ביטקוין, לפי סגירת {day(app.as_of)}.",
+        Kpi(
+            "מחיר MSTR",
+            f"${app.last_price:,.2f}",
+            f"{(app.last_price / app.prev_close - 1) * 100:+.2f}% מהסגירה הקודמת",
+        ),
+        close.resample("ME").last().tail(12).tolist(),
+        "השנה האחרונה של MSTR בתווים: כל תו הוא סגירה חודשית, כחול בעלייה וורוד בירידה.",
+    )
+
     with ui.card("summary"):
         ui.kpis(
-            Kpi(
-                "מחיר MSTR",
-                f"${app.last_price:,.2f}",
-                f"{(app.last_price / app.prev_close - 1) * 100:+.2f}% מהסגירה הקודמת",
-            ),
             Kpi("20 ימים", f"{r20:+.1%}"),
             Kpi("60 ימים", f"{r60:+.1%}"),
             Kpi("תנודתיות שנתית", f"{ann_vol:.0%}"),
             Kpi("מרחק מהשיא", f"{dd:.1%}"),
-            lead=True,
         )
 
     with ui.card("terminal", "גרף המחיר"):

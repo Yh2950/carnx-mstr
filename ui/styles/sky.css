@@ -1,0 +1,101 @@
+/* The sky and everything that floats in it. Loaded last. The drawings come from
+   ui/scene.py as --sky-far, --sky-mid and --sky-near. */
+.stApp { isolation: isolate; }
+html, body, .stApp { background: linear-gradient(180deg, #BFE4FC 0%, #D8F0FF 45%, #C9E8FD 100%) fixed; }
+[data-testid="stAppViewContainer"], [data-testid="stMain"] { background: transparent; }
+
+/* depth: far drawings are large and pale, near ones small and crisp. The three
+   layers are packed as one tile, so they only move a few pixels apart */
+.stApp::before, .stApp::after, [data-testid="stAppViewContainer"]::before {
+  content: ""; position: fixed; inset: -60px; z-index: -1; pointer-events: none;
+  will-change: transform; animation: cx-drift 46s ease-in-out infinite alternate;
+}
+.stApp::before { background: var(--sky-far); }
+.stApp::after { background: var(--sky-mid); animation-duration: 34s; animation-direction: alternate-reverse; }
+[data-testid="stAppViewContainer"]::before { background: var(--sky-near); animation-duration: 26s; }
+@keyframes cx-drift {
+  from { transform: translate3d(-6px, -9px, 0); }
+  to { transform: translate3d(6px, 9px, 0); }
+}
+[data-testid="stHeader"] {
+  background: rgba(222, 242, 255, .94); border-bottom: 1px solid rgba(255, 255, 255, .9);
+  -webkit-backdrop-filter: blur(14px) saturate(1.3); backdrop-filter: blur(14px) saturate(1.3);
+}
+
+/* glass: opaque enough for every number to stay easy to read */
+.stApp [class*="st-key-card_"] {
+  position: relative; isolation: isolate; background: rgba(255, 255, 255, .985); border: 1px solid #fff;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .9) inset, 0 14px 34px -14px rgba(11, 63, 138, .32),
+    0 2px 6px rgba(11, 63, 138, .08);
+}
+
+/* a drawing in the far corner of each card, under its content */
+.stApp [class*="st-key-card_"]::before {
+  content: ""; position: absolute; z-index: -1; top: 0; left: 0; width: 88px; height: 76px;
+  background-position: left top; background-size: contain; background-repeat: no-repeat;
+  border-top-left-radius: calc(var(--radius) - 1px);
+  pointer-events: none;
+}
+
+.cx-foot { margin-top: 1rem; }
+.cx-finale { display: block; width: 100%; max-width: 620px; margin: 0 auto; direction: ltr; }
+
+/* header artwork */
+/* titles sit on a clear patch of sky, so no drawing runs through the words */
+.cx-page, .cx-strip {
+  background: linear-gradient(180deg, rgba(232, 246, 255, .975), rgba(216, 239, 255, .96));
+  border: 1px solid rgba(255, 255, 255, .95); border-radius: var(--radius);
+}
+.cx-page { position: relative; padding: 1.35rem 1.5rem 1.4rem; overflow: hidden; }
+.cx-strip { padding: .5rem .9rem; border-radius: 999px; width: fit-content; max-width: 100%; }
+.cx-banner { display: block; width: 100%; max-width: 640px; height: auto; margin: 0 0 .6rem; direction: ltr; }
+.stApp .cx-page h1 { font-size: 2.5rem; line-height: 1.1; font-weight: 700; }
+.cx-page-sub { font-size: 1.0625rem; color: var(--ink); }
+
+/* the overview: a large figure and its melody */
+.cx-hero-now { display: grid; grid-template-columns: minmax(260px, 1fr) minmax(320px, 1.35fr); gap: 1rem 2rem; align-items: center; }
+.cx-hero-now figure { margin: 0; }
+.cx-hero-now figcaption { font-size: .875rem; line-height: 1.5; color: var(--ink-2); max-width: 46ch; }
+.cx-melody { display: block; width: 100%; height: auto; direction: ltr; }
+.cx-big { margin-top: 1.1rem; }
+.cx-big .cx-kpi .l { font-size: 1rem; color: var(--ink-2); }
+.cx-big .cx-kpi .v { font-size: 4.25rem; line-height: 1; font-weight: 700; letter-spacing: -.02em; overflow-wrap: normal; }
+.cx-big .cx-kpi .d { margin-top: .5rem; font-size: 1.0625rem; font-weight: 600; }
+
+/* the switch knob stays white on the blue track */
+.stApp [data-testid="stCheckbox"] label:has(input[role="switch"]) > div:not([data-testid="stWidgetLabel"]) > div { background: #fff; }
+
+/* menu: every screen has its own sign */
+[data-testid="stSidebar"] { background: linear-gradient(180deg, #E9F6FF, #D3ECFE); }
+.st-key-cx_nav [role="radiogroup"] label { gap: .7rem; min-height: 44px; }
+.st-key-cx_nav [role="radiogroup"] > *::after {
+  content: ""; order: -1; flex: 0 0 30px; height: 30px;
+  background-position: center; background-size: contain; background-repeat: no-repeat;
+}
+.st-key-cx_nav [role="radiogroup"] label:hover { background: rgba(255, 255, 255, .75); }
+.st-key-cx_nav [role="radiogroup"] label:has(input:checked) { background: var(--accent); }
+.st-key-cx_nav [role="radiogroup"] label:has(input:checked) p { color: #fff; }
+
+.stApp button[data-testid^="stBaseButton-primary"] { box-shadow: 0 8px 18px -8px rgba(31, 98, 242, .7); }
+
+/* room between the cards, so the drawings show there */
+[data-testid="stMainBlockContainer"] > div > [data-testid="stVerticalBlock"],
+[data-testid="stMainBlockContainer"] > [data-testid="stVerticalBlock"] { gap: 2.25rem; }
+
+@media (max-width: 760px) {
+  [data-testid="stMainBlockContainer"] > div > [data-testid="stVerticalBlock"],
+  [data-testid="stMainBlockContainer"] > [data-testid="stVerticalBlock"] { gap: 3.25rem; }
+  .stApp::before, .stApp::after, [data-testid="stAppViewContainer"]::before { background-size: 520px auto; }
+  .cx-hero-now { grid-template-columns: 1fr; gap: .4rem; }
+  .cx-page { padding: 1.1rem 1rem 1.15rem; }
+  .cx-strip { border-radius: 16px; }
+  .stApp .cx-page h1 { font-size: 2.125rem; }
+  .cx-big { margin-top: .7rem; }
+  .cx-big .cx-kpi .v { font-size: 3.75rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .stApp::before, .stApp::after, [data-testid="stAppViewContainer"]::before { animation: none !important; }
+}
+
+/* cards whose first line after the title runs the full width: a smaller corner drawing */
+.stApp :is(.st-key-card_terminal, .st-key-card_data, .st-key-card_train)::before { width: 58px; height: 50px; }

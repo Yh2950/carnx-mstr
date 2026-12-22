@@ -11,6 +11,7 @@ CARN-X  --  interface checks (no network, no model, runs in a second)
 
 from __future__ import annotations
 
+import base64
 import re
 import sys
 from pathlib import Path
@@ -140,6 +141,36 @@ NOTES = [
 ]
 for n in NOTES:
     check(f"hebrew: {n[:44]}", bool(re.search("[א-ת]", he(n))), he(n)[:60])
+
+# --- the artwork: valid drawings, a sign for every screen, nothing overlapping
+from xml.dom import minidom  # noqa: E402
+
+from ui import notation, scene  # noqa: E402
+from ui.shell import SECTIONS  # noqa: E402
+
+check("artwork: a sign for every screen", list(scene.SIGNS) == list(SECTIONS))
+_shown: set[str] = set()
+for _i, _name in enumerate(SECTIONS):
+    for _layer, svg in scene._wallpaper(_name).items():
+        minidom.parseString(svg)
+    _shown |= {m[0] for items in scene._pack(_i).values() for m in items}
+check("artwork: the sky of every screen is a valid picture", True)
+_all = {
+    *notation.LETTERS, *notation.SYMBOLS, *notation.ASYMPTOTIC, *notation.INTEGRALS,
+    *notation.PARTIALS, *notation.THEOREMS, *notation.SCORE, *notation.DOODLES,
+}  # fmt: skip
+check(f"artwork: the screens show the whole repertoire {_all - _shown or ''}", _all <= _shown)
+check("artwork: the Greek alphabet is complete", len(set(notation.LETTERS)) == 48)
+_pics = [scene.banner(n) for n in SECTIONS] + [
+    scene.melody([3, 1, 2]),
+    scene.melody([5, 5]),
+    scene.melody([]),
+    *(scene.finale(n) for n in SECTIONS),
+]
+for _p in _pics:
+    minidom.parseString(base64.b64decode(re.search(r"base64,([^)]+)\)", _p).group(1)))
+check("artwork: headers and melody are valid pictures", True)
+check("artwork: names every growth rate", len(scene.GROWTH) == 5)
 
 print()
 if FAILS:

@@ -210,10 +210,10 @@ _TEMPLATE = r"""<!doctype html><html lang="he"><head><meta charset="utf-8">
   #tb{display:flex;align-items:center;gap:.5rem;padding:0 0 .6rem;
       overflow-x:auto;scrollbar-width:none;direction:rtl}
   #tb::-webkit-scrollbar{display:none}
-  #tb .grp{display:flex;gap:2px;flex:0 0 auto;background:#EEF2F8;border-radius:9px;padding:3px}
+  #tb .grp{display:flex;gap:2px;flex:0 0 auto;background:#E3F1FD;border-radius:9px;padding:3px}
   #tb .grp:empty{display:none}
   #tb .grp.ltr{direction:ltr}
-  #tb button{font:500 13px/1 Heebo,system-ui,Arial,sans-serif;color:#3D4A5F;background:transparent;
+  #tb button{font:500 13px/1 Heebo,system-ui,Arial,sans-serif;color:#2B4A72;background:transparent;
     border:0;border-radius:7px;min-height:32px;padding:0 .7rem;cursor:pointer;white-space:nowrap}
   #tb button:hover{color:var(--strong)}
   #tb button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
