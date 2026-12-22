@@ -1,0 +1,169 @@
+/* Entrances. Each screen has one of its own, named after the video effect it
+   comes from. Only the artwork above the title moves; words and figures are in
+   place from the first frame, and every movement ends on the plain picture. */
+.cx-stage { position: relative; max-width: 640px; margin: 0 0 .6rem; border-radius: 16px; overflow: hidden; isolation: isolate; }
+.cx-stage .cx-banner { margin: 0; }
+.cx-stage > i { position: absolute; display: none; pointer-events: none; }
+/* while the portal covers the screen, its entrance waits */
+.cxd-hold .cx-stage *, .cxd-hold .cx-cover *, .cxd-hold .cx-melody, .cxd-hold .cx-barcode { animation-play-state: paused !important; }
+
+/* sharp zoom: one hard step closer, then back to the whole picture */
+.fx-sharp-zoom .cx-banner { animation: fx-sharp 1s both; }
+@keyframes fx-sharp { 0% { transform: scale(1); } 14%, 46% { transform: scale(2.5); animation-timing-function: cubic-bezier(.1, .9, .2, 1); } 100% { transform: none; } }
+
+/* digital zoom: in steps, with the camera's frame and its reading */
+.fx-digital-zoom .cx-banner { transform-origin: 18% 50%; animation: fx-steps 1.5s steps(7, end) both; }
+@keyframes fx-steps { from { transform: scale(3.2); } to { transform: none; } }
+.fx-digital-zoom > i:nth-of-type(1) {
+  display: block; inset: 10% 6%; opacity: 0; animation: fx-frame 1.9s both;
+  --c: #D97A12; background:
+    linear-gradient(var(--c), var(--c)) 0 0/22px 3px, linear-gradient(var(--c), var(--c)) 0 0/3px 22px,
+    linear-gradient(var(--c), var(--c)) 100% 0/22px 3px, linear-gradient(var(--c), var(--c)) 100% 0/3px 22px,
+    linear-gradient(var(--c), var(--c)) 0 100%/22px 3px, linear-gradient(var(--c), var(--c)) 0 100%/3px 22px,
+    linear-gradient(var(--c), var(--c)) 100% 100%/22px 3px, linear-gradient(var(--c), var(--c)) 100% 100%/3px 22px;
+  background-repeat: no-repeat;
+}
+@keyframes fx-frame { 0% { opacity: 1; transform: scale(1.15); } 70% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+.fx-digital-zoom > i:nth-of-type(2) { display: block; bottom: 6%; left: 50%; translate: -50% 0; opacity: 0; animation: fx-frame 1.9s both; }
+.fx-digital-zoom > i:nth-of-type(2)::after {
+  content: "1.0×"; padding: .1rem .7rem; border-radius: 99px; background: rgba(9, 22, 56, .88); color: #FFD166;
+  font: 700 14px/1.6 var(--font); display: block; direction: ltr; unicode-bidi: isolate; animation: fx-read 1.5s steps(1, end) both;
+}
+@keyframes fx-read { 0% { content: "3.2×"; } 28% { content: "2.6×"; } 48% { content: "2.0×"; } 72% { content: "1.4×"; } 100% { content: "1.0×"; } }
+
+/* orbit: the coin keeps circling the sign */
+.fx-orbit > i:nth-of-type(-n+3) {
+  display: block; left: 17.2%; top: 51%; width: 26px; height: 26px; margin: -13px; border-radius: 50%; background: var(--coin) center/cover;
+  box-shadow: 0 0 0 2px #fff, 0 4px 10px rgba(11, 42, 85, .4); animation: fx-orbit 9s linear infinite;
+}
+.fx-orbit > i:nth-of-type(2) { width: 16px; height: 16px; margin: -8px; animation-delay: -3s; }
+.fx-orbit > i:nth-of-type(3) { width: 11px; height: 11px; margin: -5.5px; animation-delay: -6s; }
+@keyframes fx-orbit {
+  from { transform: rotate(0) translateX(clamp(40px, 12.4vw, 78px)) rotate(0); }
+  to { transform: rotate(360deg) translateX(clamp(40px, 12.4vw, 78px)) rotate(-360deg); }
+}
+
+/* studio: the lights come up */
+.fx-studio .cx-banner { animation: fx-lit 1.8s .3s both; }
+@keyframes fx-lit { from { filter: brightness(.35) saturate(.4); } }
+.fx-studio > i:nth-of-type(-n+3) {
+  display: block; top: -14%; width: 46%; height: 130%; transform-origin: 50% 0; mix-blend-mode: screen; opacity: .28;
+  background: linear-gradient(180deg, rgba(255, 238, 190, .95), rgba(255, 240, 200, 0) 88%); clip-path: polygon(44% 0, 56% 0, 100% 100%, 0 100%);
+}
+.fx-studio > i:nth-of-type(1) { left: -2%; transform: rotate(-9deg); animation: fx-beam-a 2s cubic-bezier(.3, 0, .2, 1) both; }
+.fx-studio > i:nth-of-type(2) { left: 56%; transform: rotate(9deg); animation: fx-beam-b 2s .15s cubic-bezier(.3, 0, .2, 1) both; }
+.fx-studio > i:nth-of-type(3) { left: 27%; opacity: .16; animation: fx-beam-c 1.4s .8s both; }
+.fx-studio > i:nth-of-type(4) { display: block; inset: 0; background: #0A1B46; opacity: 0; animation: fx-dark 1.5s both; }
+@keyframes fx-beam-a { 0% { transform: rotate(38deg); opacity: 0; } 25% { opacity: 1; } }
+@keyframes fx-beam-b { 0% { transform: rotate(-42deg); opacity: 0; } 25% { opacity: 1; } }
+@keyframes fx-beam-c { 0% { opacity: 0; } }
+@keyframes fx-dark { 0%, 20% { opacity: .82; } }
+
+/* green screen: the sheet is keyed out and the sky appears behind the signs */
+.fx-green-screen { background: transparent; }
+.fx-green-screen > i:nth-of-type(1) { display: block; inset: 0; z-index: -1; background: linear-gradient(180deg, #18B453, #0E9A44); opacity: 0; animation: fx-key 2.1s both; }
+@keyframes fx-key {
+  0%, 45% { opacity: 1; clip-path: inset(0); } 52% { opacity: .35; } 57% { opacity: 1; } 64% { opacity: .5; clip-path: inset(0); }
+  100% { opacity: .25; clip-path: inset(0 0 100% 0); }
+}
+.fx-green-screen > i:nth-of-type(2) { display: block; top: 8%; left: 3%; opacity: 0; animation: fx-tag 2.1s both; }
+.fx-green-screen > i:nth-of-type(2)::after { content: "KEY"; padding: .1rem .6rem; border-radius: 6px; background: #fff; color: #0B6B31; font: 700 13px/1.6 var(--font); }
+@keyframes fx-tag { 0%, 60% { opacity: 1; } 62% { opacity: 0; } 66% { opacity: 1; } 80%, 100% { opacity: 0; } }
+
+/* crop zoom: three cuts of the same picture, then all of it */
+.fx-crop-zoom .cx-banner { animation: fx-crop 1.6s both; }
+@keyframes fx-crop {
+  0%, 24% { transform: scale(3) translate(29%, 2%); animation-timing-function: steps(1, end); }
+  25%, 49% { transform: scale(2.6) translate(-20%, 8%); animation-timing-function: steps(1, end); }
+  50%, 70% { transform: scale(1.8) translate(-22%, -12%); animation-timing-function: cubic-bezier(.2, .9, .2, 1); }
+  100% { transform: none; }
+}
+
+/* b-roll: strips of film pass in front and clear the way */
+.fx-b-roll > i:nth-of-type(-n+3) {
+  display: block; left: -110%; width: 320%; height: 34%; opacity: 0; background-size: auto 100%; background-repeat: repeat-x;
+  animation: fx-reel 2s cubic-bezier(.4, 0, .3, 1) both;
+}
+.fx-b-roll > i:nth-of-type(1) { top: 0; }
+.fx-b-roll > i:nth-of-type(2) { top: 33%; animation-direction: normal; animation-name: fx-reel-back; animation-delay: .1s; }
+.fx-b-roll > i:nth-of-type(3) { top: 66%; animation-delay: .22s; }
+@keyframes fx-reel { 0% { transform: translateX(-30%); opacity: 1; } 70% { opacity: 1; } 100% { transform: translateX(36%); opacity: 0; } }
+@keyframes fx-reel-back { 0% { transform: translateX(30%); opacity: 1; } 70% { opacity: 1; } 100% { transform: translateX(-36%); opacity: 0; } }
+
+/* paper cutouts: torn strips lift off, one by one */
+.fx-paper > i {
+  --torn: polygon(0 6%, 5% 0, 11% 5%, 18% 1%, 26% 7%, 34% 2%, 43% 6%, 52% 0, 61% 5%, 70% 1%, 79% 6%, 88% 2%, 95% 7%, 100% 3%, 100% 94%, 94% 100%, 86% 95%, 77% 99%, 68% 93%, 59% 98%, 49% 94%, 40% 100%, 31% 95%, 22% 99%, 13% 94%, 6% 98%, 0 95%);
+  display: block; left: -2%; width: 104%; height: 21%; clip-path: var(--torn); visibility: hidden;
+  background: linear-gradient(180deg, #FFFDF6, #F3EAD3); animation: fx-tear .85s cubic-bezier(.5, 0, .7, .4) both;
+}
+.fx-paper > i:nth-of-type(even) { background: linear-gradient(180deg, #E9F1FF, #C9DCFA); --out: 115%; --lean: 9deg; }
+.fx-paper > i:nth-of-type(1) { top: -2%; animation-delay: .35s; }
+.fx-paper > i:nth-of-type(2) { top: 14%; animation-delay: .5s; }
+.fx-paper > i:nth-of-type(3) { top: 31%; animation-delay: .65s; }
+.fx-paper > i:nth-of-type(4) { top: 48%; animation-delay: .8s; }
+.fx-paper > i:nth-of-type(5) { top: 65%; animation-delay: .95s; }
+.fx-paper > i:nth-of-type(6) { top: 81%; animation-delay: 1.1s; }
+@keyframes fx-tear {
+  0% { visibility: visible; transform: none; } 22% { visibility: visible; transform: rotate(-1.5deg) translateY(-3%); }
+  100% { visibility: visible; transform: translateX(var(--out, -115%)) rotate(var(--lean, -10deg)); }
+}
+
+/* frame break: the glass over the picture cracks and falls */
+.fx-frame-break > i {
+  display: block; inset: 0; visibility: hidden; background: linear-gradient(135deg, rgba(255, 255, 255, .9), rgba(140, 196, 246, .85) 55%, rgba(255, 255, 255, .95));
+  animation: fx-shatter 1.15s .45s cubic-bezier(.5, 0, .8, .5) both;
+}
+.fx-frame-break > i:nth-of-type(1) { clip-path: polygon(0 0, 38% 0, 46% 48%, 0 34%); --x: -30%; --r: -24deg; }
+.fx-frame-break > i:nth-of-type(2) { clip-path: polygon(38.6% 0, 74% 0, 46.6% 47%); --x: 4%; --r: 18deg; animation-delay: .52s; }
+.fx-frame-break > i:nth-of-type(3) { clip-path: polygon(74.6% 0, 100% 0, 100% 52%, 47.4% 48%); --x: 34%; --r: 28deg; animation-delay: .47s; }
+.fx-frame-break > i:nth-of-type(4) { clip-path: polygon(0 35.6%, 45.6% 49.6%, 30% 100%, 0 100%); --x: -26%; --r: -34deg; animation-delay: .57s; }
+.fx-frame-break > i:nth-of-type(5) { clip-path: polygon(46.4% 50%, 72% 100%, 30.8% 100%); --x: 2%; --r: 12deg; animation-delay: .62s; }
+.fx-frame-break > i:nth-of-type(6) { clip-path: polygon(47.4% 49.6%, 100% 53.6%, 100% 100%, 72.8% 100%); --x: 30%; --r: 32deg; animation-delay: .55s; }
+@keyframes fx-shatter { 0% { visibility: visible; transform: none; } 12% { visibility: visible; transform: scale(1.03); } 100% { visibility: visible; transform: translate(var(--x), 130%) rotate(var(--r)); } }
+
+/* chat takeover: messages fill the picture and make room for it */
+.fx-chat > i {
+  display: block; height: 19%; border-radius: 99px 99px 6px 99px; background: #fff; box-shadow: 0 6px 14px -6px rgba(11, 63, 138, .55); opacity: 0;
+  animation: fx-pop 1.9s cubic-bezier(.2, 1.3, .4, 1) both;
+}
+.fx-chat > i:nth-of-type(even) { background: var(--accent); border-radius: 99px 99px 99px 6px; }
+.fx-chat > i:nth-of-type(1) { top: 2%; right: 4%; width: 54%; }
+.fx-chat > i:nth-of-type(2) { top: 18%; left: 4%; width: 44%; animation-delay: .1s; }
+.fx-chat > i:nth-of-type(3) { top: 34%; right: 4%; width: 68%; animation-delay: .2s; }
+.fx-chat > i:nth-of-type(4) { top: 50%; left: 4%; width: 58%; animation-delay: .3s; }
+.fx-chat > i:nth-of-type(5) { top: 66%; right: 4%; width: 40%; animation-delay: .4s; }
+.fx-chat > i:nth-of-type(6) { top: 81%; left: 4%; width: 66%; animation-delay: .5s; }
+@keyframes fx-pop { 0% { transform: translateY(80%) scale(.2); opacity: 0; } 26%, 68% { transform: none; opacity: 1; } 100% { transform: translateY(-30%) scale(.9); opacity: 0; } }
+
+/* liquid glass: a lens rolls over the picture */
+.fx-liquid > i:nth-of-type(-n+2) {
+  display: block; top: 10%; left: 0; height: 80%; aspect-ratio: 1; opacity: 0; border-radius: 47% 53% 55% 45%/52% 46% 54% 48%;
+  background: radial-gradient(circle at 32% 26%, rgba(255, 255, 255, .95) 0 6%, rgba(255, 255, 255, .16) 26%, rgba(120, 190, 255, .16) 64%, rgba(31, 98, 242, .4) 100%);
+  -webkit-backdrop-filter: blur(5px) saturate(2.2); backdrop-filter: blur(5px) saturate(2.2);
+  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .95), inset -6px -10px 22px rgba(200, 36, 143, .3), 0 14px 24px -10px rgba(11, 42, 85, .5);
+  animation: fx-roll 2.6s cubic-bezier(.4, 0, .3, 1) both;
+}
+.fx-liquid > i:nth-of-type(2) { top: 40%; height: 44%; animation-delay: .35s; }
+@keyframes fx-roll {
+  0% { left: -34%; opacity: 1; } 45% { border-radius: 58% 42% 44% 56%/44% 57% 43% 56%; } 88% { opacity: 1; }
+  100% { left: 112%; opacity: 0; border-radius: 47% 53% 55% 45%/52% 46% 54% 48%; transform: rotate(200deg); }
+}
+
+/* the overview: a magazine cover, and a chart that draws itself */
+.cx-cover { grid-column: 1/-1; }
+.cx-cover b { display: flex; justify-content: space-between; font-size: clamp(3.6rem, 20.5vw, 10.5rem); line-height: .86; font-weight: 700; letter-spacing: -.03em; }
+.cx-cover b span { color: var(--accent); background: linear-gradient(180deg, #2C72FF, #0B2A55 85%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; animation: fx-letter .9s cubic-bezier(.2, 1.3, .3, 1) both; }
+.cx-cover b span:nth-child(2) { animation-delay: .07s; }
+.cx-cover b span:nth-child(3) { animation-delay: .14s; }
+.cx-cover b span:nth-child(4) { animation-delay: .21s; }
+.cx-cover b span:nth-child(5) { animation-delay: .28s; }
+.cx-cover b span:nth-child(6) { animation-delay: .35s; }
+@keyframes fx-letter { from { transform: translateY(-70%) rotate(-14deg) scale(1.5); opacity: 0; } }
+.cx-cover p { display: flex; justify-content: space-between; margin: .7rem 0 0; padding: .3rem 0; border-block: 2px solid var(--ink); font-size: .875rem; line-height: 1.5; font-weight: 600; color: var(--ink); }
+.cx-melody { animation: fx-draw 2.2s .5s cubic-bezier(.45, 0, .2, 1) both; }
+@keyframes fx-draw { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+.cx-barcode {
+  grid-column: 1/-1; justify-self: end; width: 116px; height: 38px; border: 5px solid #fff; border-radius: 4px; background-color: #fff; direction: ltr;
+  background-image: repeating-linear-gradient(90deg, #0B2A55 0 2px, transparent 2px 5px, #0B2A55 5px 9px, transparent 9px 11px, #0B2A55 11px 12px, transparent 12px 17px, #0B2A55 17px 20px, transparent 20px 22px, #0B2A55 22px 23px, transparent 23px 29px);
+}
+@media (prefers-reduced-motion: reduce) { .cx-stage > i { display: none !important; } }

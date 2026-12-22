@@ -331,6 +331,40 @@ def banner(section: str) -> str:
     )
 
 
+# how each screen makes its entrance (ui/styles/moves.css). Only the artwork
+# moves: titles and figures are in place from the first frame
+MOVES: dict[str, str] = {
+    "טרמינל מסחר": "digital-zoom",
+    "מחזור ביטקוין → MSTR": "orbit",
+    "תחזית הסתברותית": "studio",
+    "Monte Carlo": "green-screen",
+    "מחשבון הסתברויות": "crop-zoom",
+    "אבחון סטטיסטי": "b-roll",
+    "מבנים מתמטיים": "paper",
+    "ראיות Walk-Forward": "sharp-zoom",
+    "סיכון ומינוף": "frame-break",
+    "העוזר CARN": "chat",
+    "הגדרות": "liquid",
+}
+
+
+def stage(section: str) -> str:
+    """The header art of a screen inside its entrance."""
+    move = MOVES.get(section, "sharp-zoom")
+    return (
+        f'<div class="cx-stage fx-{move}" aria-hidden="true">{banner(section)}{"<i></i>" * 6}</div>'
+    )
+
+
+def cover(issue: str) -> str:
+    """The overview opens like the cover of a magazine."""
+    letters = "".join(f"<span>{c}</span>" for c in "CARN-X")
+    return (
+        f'<div class="cx-cover" aria-hidden="true"><b dir="ltr">{letters}</b>'
+        f'<p><span dir="ltr">MSTR × BITCOIN</span><span>גיליון {issue}</span></p></div>'
+    )
+
+
 @lru_cache(maxsize=16)
 def finale(section: str) -> str:
     """The foot of every screen: the whole Greek alphabet, two equations that

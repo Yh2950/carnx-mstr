@@ -172,6 +172,28 @@ for _p in _pics:
 check("artwork: headers and melody are valid pictures", True)
 check("artwork: names every growth rate", len(scene.GROWTH) == 5)
 
+# the wheel under the logo, and the entrance of each screen
+from ui import dial  # noqa: E402
+
+_css = "".join(p.read_text("utf-8") for p in (ROOT / "ui" / "styles").glob("*.css"))
+check("wheel: a label and a line for every screen", list(dial.WORDS) == list(SECTIONS))
+for _svg in re.findall(r"base64,([^)]+)\)", dial.stylesheet()):
+    minidom.parseString(base64.b64decode(_svg))
+check("wheel: its drawings are valid pictures", True)
+_js = base64.b64decode(re.search(r'atob\("([^"]+)"', dial._script()).group(1)).decode("ascii")
+check("wheel: the script carries every screen", _js.count('"label"') == len(SECTIONS))
+check(
+    "wheel: everything the script draws has a style",
+    not (_lost := {c for c in re.findall(r"cxd-[a-z]+", _js) if f".{c}" not in _css}
+         - {"cxd-m", "cxd-s", "cxd-seen", "cxd-here"}),
+    str(_lost),
+)  # fmt: skip
+check(
+    "entrances: every screen has one, and it is drawn",
+    set(scene.MOVES) == set(SECTIONS) - {"סקירה"}
+    and all(f".fx-{m} " in _css for m in scene.MOVES.values()),
+)
+
 print()
 if FAILS:
     print(f"UI CHECKS: {len(FAILS)} FAILED")

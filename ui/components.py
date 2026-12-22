@@ -39,18 +39,20 @@ def _emit(markup: str) -> None:
 def page_header(title: str, subtitle: str = "") -> None:
     """Title of a screen, under the artwork that belongs to it."""
     sub = f'<p class="cx-page-sub">{text(subtitle)}</p>' if subtitle else ""
-    art = scene.banner(st.session_state.get("cx_section", ""))
+    art = scene.stage(st.session_state.get("cx_section", ""))
     _emit(f'<header class="cx-page">{art}<h1>{text(title)}</h1>{sub}</header>')
 
 
-def hero(title: str, subtitle: str, figure: Kpi, closes: Sequence[float], caption: str) -> None:
+def hero(
+    title: str, subtitle: str, figure: Kpi, closes: Sequence[float], caption: str, issue: str
+) -> None:
     """The overview's opening: one large figure beside its own melody."""
     _emit(
-        '<header class="cx-page cx-hero-now"><div class="t">'
+        f'<header class="cx-page cx-hero-now">{scene.cover(text(issue))}<div class="t">'
         f'<h1>{text(title)}</h1><p class="cx-page-sub">{text(subtitle)}</p>'
         f'<div class="cx-big">{figure.html()}</div></div>'
         f"<figure>{scene.melody(closes, label=html.escape(caption, quote=True))}"
-        f"<figcaption>{text(caption)}</figcaption></figure></header>"
+        f"<figcaption>{text(caption)}</figcaption></figure><i class='cx-barcode'></i></header>"
     )
 
 

@@ -88,3 +88,26 @@
 [data-testid="stSidebarCollapseButton"] button {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' stroke='%23101828' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M6 6l12 12M18 6L6 18'/%3E%3C/svg%3E");
 }
+
+/* the screen is working: a line runs along the header. On a phone it replaces
+   Streamlit's own sign, which would sit on the app's name */
+[data-testid="stHeader"]::after {
+  content: ""; position: absolute; inset: auto 0 -1px; height: 3px; opacity: 0; transition: opacity .3s;
+  background: linear-gradient(90deg, transparent, var(--accent) 30%, #C8248F 55%, #D97A12 75%, transparent) 0 0/45% 100% no-repeat;
+}
+.stApp[data-test-script-state="running"] [data-testid="stHeader"]::after { opacity: 1; animation: cx-run 1.3s linear infinite; }
+@keyframes cx-run { from { background-position: 180% 0; } to { background-position: -90% 0; } }
+@media (max-width: 900px) {
+  [data-testid="stStatusWidget"] { display: none !important; }
+  [data-testid="stMainMenu"] { position: absolute; left: .75rem; top: 50%; translate: 0 -50%; }
+}
+
+/* what a calculation says while it runs */
+.stApp [data-testid="stSpinner"], .stApp [data-testid="stSpinner"] > div { background: none !important; }
+.stApp [data-testid="stSpinner"] > div {
+  width: fit-content; max-width: 100%; padding: .7rem 1.1rem !important; border-radius: 99px;
+  background: rgba(255, 255, 255, .97) !important; box-shadow: 0 10px 24px -12px rgba(11, 63, 138, .5);
+}
+.stApp [data-testid="stSpinner"] > div, .stApp [data-testid="stSpinner"] > div > * { align-items: center; margin-block: 0 !important; }
+.stApp [data-testid="stSpinner"] [data-testid="stMarkdownContainer"] { margin: 0 !important; }
+.stApp [data-testid="stSpinner"] p { margin: 0; color: var(--ink); font-weight: 600; }

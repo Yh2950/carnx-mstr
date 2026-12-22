@@ -10,7 +10,7 @@ from datetime import datetime
 import streamlit as st
 
 from ui import components as ui
-from ui import scene
+from ui import dial, scene
 
 _LOG = logging.getLogger(__name__)
 
@@ -58,6 +58,7 @@ def menu(default: str = "סקירה") -> str:
     # the same mark in the top bar, for when the menu is closed (always, on a phone)
     st.html(f'<div class="cx-topbar">{_BRAND}</div>')
     st.html(f"<style>{scene.sky(ss['cx_section'])}</style>")
+    dial.render(ss["cx_section"])
     return ss["cx_section"]
 
 

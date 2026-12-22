@@ -31,6 +31,7 @@ def render(app: AppState) -> None:
         ),
         close.resample("ME").last().tail(12).tolist(),
         "השנה האחרונה של MSTR בתווים: כל תו הוא סגירה חודשית, כחול בעלייה וורוד בירידה.",
+        day(app.as_of),
     )
 
     with ui.card("summary"):
